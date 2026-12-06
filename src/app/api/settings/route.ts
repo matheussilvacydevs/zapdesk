@@ -1,0 +1,28 @@
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { ADMINS, route } from '@/lib/api';
+import { companySettings } from '@/server/services/hours';
+
+export const GET = route(async (_req, s) => {
+  const c = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId } });
+  return { name: c.name, settings: companySettings(c) };
+});
+
+export const PUT = route(async (req, s) => {
+  const b = z.object({
+    name: z.string().min(1).optional(),
+    settings: z.object({
+      businessHours: z.object({
+        enabled: z.boolean(),
+        days: z.record(z.string(), z.object({ active: z.boolean(), open: z.string().regex(/^\d\d:\d\d$/), close: z.string().regex(/^\d\d:\d\d$/) })),
+      }),
+      outOfHoursMessage: z.string(),
+      signMessages: z.boolean(),
+      timezone: z.string(),
+    }).partial(),
+  }).parse(await req.json());
+  const c = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId } });
+  const merged = { ...companySettings(c), ...b.settings };
+  const u = await prisma.company.update({ where: { id: s.companyId }, data: { name: b.name, settings: merged } });
+  return { name: u.name, settings: companySettings(u) };
+}, { roles: ADMINS });

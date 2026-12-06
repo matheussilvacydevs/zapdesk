@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  SUPERVISOR
+  AGENT
+}
+
+enum ConnectionProvider {
+  BAILEYS
+  META_CLOUD
+}
+
+enum ConnectionStatus {
+  DISCONNECTED
+  QRCODE
+  CONNECTING
+  CONNECTED
+}
+
+enum TicketStatus {
+  BOT
+  PENDING
+  OPEN
+  CLOSED
+}
+
+enum BotNodeType {
+  MENU
+  QUEUE
+  MESSAGE
+  ERP_INVOICE
+  ERP_UNLOCK
+  ERP_STATUS
+}
+
+enum ErpType {
+  IXC
+  SGP
+  DEMO
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  document    String?
+  active      Boolean  @default(true)
+  /// { businessHours: { enabled, days: { "1": ["08:00","18:00"], ... } }, outOfHoursMessage, ratingEnabled }
+  settings    Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  users        User[]
+  queues       Queue[]
+  connections  Connection[]
+  contacts     Contact[]
+  tickets      Ticket[]
+  messages     Message[]
+  quickReplies QuickReply[]
+  botNodes     BotNode[]
+  tags         Tag[]
+  erp          ErpIntegration?
+}
+
+model User {
+  id           String    @id @default(cuid())
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(AGENT)
+  active       Boolean   @default(true)
+  online       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  queues   UserQueue[]
+  tickets  Ticket[]
+  messages Message[]
+}
+
+model Queue {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  color     String   @default("#2563eb")
+  createdAt DateTime @default(now())
+
+  users    UserQueue[]
+  tickets  Ticket[]
+  botNodes BotNode[]
+}
+
+model UserQueue {
+  userId  String
+  queueId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  queue   Queue  @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@id([userId, queueId])
+}
+
+model Connection {
+  id              String             @id @default(cuid())
+  companyId       String
+  company         Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  provider        ConnectionProvider @default(BAILEYS)
+  status          ConnectionStatus   @default(DISCONNECTED)
+  qrCode          String?
+  phone           String?
+  isDefault       Boolean            @default(false)
+  botEnabled      Boolean            @default(true)
+  greetingMessage String             @default("Olá {{nome}}! Bem-vindo(a) à {{empresa}}. Como podemos ajudar?")
+  closingMessage  String             @default("Atendimento encerrado. Protocolo: {{protocolo}}. Obrigado pelo contato!")
+  createdAt       DateTime           @default(now())
+
+  tickets Ticket[]
+}
+
+model Contact {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name       String
+  /// jid usado para enviar mensagens (pode ser @s.whatsapp.net ou @lid)
+  jid        String
+  number     String
+  avatarUrl  String?
+  email      String?
+  document   String?
+  erpClientId String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tickets  Ticket[]
+  messages Message[]
+  tags     ContactTag[]
+
+  @@unique([companyId, jid])
+  @@index([companyId, number])
+}
+
+model Tag {
+  id        String       @id @default(cuid())
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  color     String       @default("#64748b")
+  contacts  ContactTag[]
+}
+
+model ContactTag {
+  contactId String
+  tagId     String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tagId])
+}
+
+model Ticket {
+  id            String       @id @default(cuid())
+  companyId     String
+  company       Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  protocol      String
+  contactId     String
+  contact       Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  connectionId  String
+  connection    Connection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  queueId       String?
+  queue         Queue?       @relation(fields: [queueId], references: [id], onDelete: SetNull)
+  userId        String?
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status        TicketStatus @default(PENDING)
+  /// estado do chatbot: { nodeId, awaiting, action }
+  botState      Json?
+  unreadCount   Int          @default(0)
+  lastMessage   String?
+  lastMessageAt DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  acceptedAt    DateTime?
+  closedAt      DateTime?
+
+  messages Message[]
+
+  @@index([companyId, status])
+  @@index([contactId, status])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// id da mensagem no WhatsApp
+  waId       String?
+  fromMe     Boolean  @default(false)
+  fromBot    Boolean  @default(false)
+  internal   Boolean  @default(false)
+  type       String   @default("text")
+  body       String   @default("")
+  mediaPath  String?
+  mediaMime  String?
+  fileName   String?
+  /// 0 erro, 1 pendente, 2 servidor, 3 entregue, 4 lida
+  ack        Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+  @@index([waId])
+}
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  shortcut  String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model BotNode {
+  id        String      @id @default(cuid())
+  companyId String
+  company   Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    BotNode?    @relation("BotTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  BotNode[]   @relation("BotTree")
+  /// tecla que o cliente digita (1, 2, 3...)
+  key       String
+  label     String
+  type      BotNodeType @default(QUEUE)
+  /// mensagem enviada ao entrar no nó
+  message   String?
+  queueId   String?
+  queue     Queue?      @relation(fields: [queueId], references: [id], onDelete: SetNull)
+  order     Int         @default(0)
+}
+
+model ErpIntegration {
+  id        String   @id @default(cuid())
+  companyId String   @unique
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type      ErpType
+  baseUrl   String   @default("")
+  token     String   @default("")
+  /// configs extras (ex: SGP app name)
+  extra     Json     @default("{}")
+  active    Boolean  @default(true)
+}

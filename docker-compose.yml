@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zapdesk
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-zapdesk}
+      POSTGRES_DB: zapdesk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: [db]
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://zapdesk:${DB_PASSWORD:-zapdesk}@db:5432/zapdesk
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      SEED_PASSWORD: ${SEED_PASSWORD:-123456}
+    volumes:
+      - storage:/data   # sessões do WhatsApp + mídias
+
+volumes:
+  pgdata:
+  storage:
