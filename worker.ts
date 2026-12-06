@@ -8,6 +8,7 @@ import { MEDIA_DIR } from './src/lib/env';
 import { registry, emit } from './src/server/registry';
 import { attachRealtime } from './src/server/realtime';
 import { storeMedia } from './src/server/services/messages';
+import { startPublicEndpoint } from './src/server/tunnel';
 import { WhatsAppManager } from './src/server/whatsapp/manager';
 
 const port = Number(process.env.PORT || 4000);
@@ -75,6 +76,10 @@ const server = createServer(async (req, res) => {
   }
 });
 
-attachRealtime(server, origins);
+// Sem APP_URL, aceita qualquer origem (o acesso continua exigindo token válido)
+attachRealtime(server, origins.length ? origins : undefined);
 await wa.restoreAll();
-server.listen(port, () => console.log(`> Worker ZapDesk na porta ${port} (painel permitido: ${origins.join(', ') || 'nenhum — defina APP_URL'})`));
+server.listen(port, '0.0.0.0', () => {
+  console.log(`> Worker ZapDesk na porta ${port} (painel permitido: ${origins.join(', ') || 'qualquer origem'})`);
+  startPublicEndpoint(port).catch((e) => console.error('[tunnel]', e));
+});

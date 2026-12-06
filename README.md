@@ -91,6 +91,23 @@ O worker cria as tabelas e o seed na primeira subida. Mantenha **1 réplica**.
 
 Limite: na Vercel, anexos enviados pelo atendente têm até **4MB**. Mídias recebidas não têm esse limite.
 
+## Worker no seu servidor (Pterodactyl / sem Docker, grátis)
+
+O worker do WhatsApp pode rodar em qualquer servidor com Node 20+ (inclusive um container Pterodactyl, sem root).
+Ele abre sozinho um túnel público gratuito (cloudflared) e grava o endereço no banco
+(`SystemSetting.worker_url`), então a Vercel encontra o worker **sem precisar de `WORKER_URL`**.
+
+```bash
+cd zapdesk && npm install
+bash deploy/ptero/setup-worker.sh     # pede DATABASE_URL, JWT_SECRET, WORKER_SECRET e APP_URL
+```
+
+- Os valores ficam em `~/zapdesk-data/worker.env` (permissão 600, fora do repositório).
+- Reiniciar: `bash deploy/ptero/start-worker.sh` · Log: `tail -f ~/zapdesk-data/worker.log`
+- `JWT_SECRET` e `WORKER_SECRET` precisam ser **iguais** aos da Vercel.
+- Binário do cloudflared: `CLOUDFLARED_BIN` (padrão `/home/container/bin/cloudflared`).
+  Para URL fixa, use um túnel nomeado e defina `PUBLIC_URL=https://...` + `TUNNEL=off` no `worker.env`.
+
 ## Deploy em servidor único (Railway/VPS sem Vercel)
 
 Use o mesmo `Dockerfile` sem `APP_MODE`: `server.ts` sobe painel + WhatsApp + tempo real juntos. Defina `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `SEED_PASSWORD`, `STORAGE_DIR=/data`, `COOKIE_SECURE=true` e um volume em `/data`.

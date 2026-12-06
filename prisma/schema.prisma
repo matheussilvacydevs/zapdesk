@@ -267,3 +267,10 @@ model ErpIntegration {
   extra     Json     @default("{}")
   active    Boolean  @default(true)
 }
+
+/// Configurações globais do sistema (ex.: endereço público atual do worker)
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

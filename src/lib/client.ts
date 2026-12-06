@@ -13,23 +13,80 @@ export async function api<T = any>(url: string, opts: { method?: string; body?: 
   return data as T;
 }
 
-let socket: Socket | null = null;
-export function getSocket() {
-  if (!socket) {
-    // Na Vercel o tempo real roda no worker (NEXT_PUBLIC_WORKER_URL); em servidor único, no mesmo domínio.
-    const url = process.env.NEXT_PUBLIC_WORKER_URL || undefined;
-    socket = io(url as string, {
+type Handler = (...args: any[]) => void;
+
+/**
+ * Conexão de tempo real. O endereço vem do servidor (/api/auth/socket-token):
+ * mesmo domínio no modo servidor único, ou o worker (que pode mudar de endereço) no modo Vercel.
+ * Expõe só on/off; os handlers são religados se a conexão for recriada.
+ */
+class Realtime {
+  private socket: Socket | null = null;
+  private handlers = new Map<string, Set<Handler>>();
+  private failures = 0;
+  private starting = false;
+
+  constructor() {
+    this.connect();
+  }
+
+  private async session(): Promise<{ token?: string; url?: string | null }> {
+    try {
+      const r = await fetch('/api/auth/socket-token');
+      return r.ok ? r.json() : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private async connect() {
+    if (this.starting) return;
+    this.starting = true;
+    const first = await this.session();
+    this.starting = false;
+    if (!first.token) {
+      setTimeout(() => this.connect(), 10000);
+      return;
+    }
+    const url = first.url || undefined;
+    this.socket?.disconnect();
+    const sock = io(url as string, {
       path: '/socket.io',
       withCredentials: !url,
       auth: (cb) => {
-        fetch('/api/auth/socket-token')
-          .then((r) => r.json())
-          .then((d) => cb({ token: d.token }))
-          .catch(() => cb({}));
+        this.session().then((d) => cb({ token: d.token }));
       },
     });
+    this.socket = sock;
+    for (const [ev, set] of this.handlers) for (const h of set) sock.on(ev, h);
+    sock.on('connect', () => (this.failures = 0));
+    sock.on('connect_error', () => {
+      // endereço do worker pode ter mudado (túnel reiniciado): busca de novo após algumas falhas
+      if (++this.failures >= 4) {
+        this.failures = 0;
+        this.connect();
+      }
+    });
   }
-  return socket;
+
+  on(ev: string, h: Handler) {
+    if (!this.handlers.has(ev)) this.handlers.set(ev, new Set());
+    this.handlers.get(ev)!.add(h);
+    this.socket?.on(ev, h);
+    return this;
+  }
+
+  off(ev: string, h: Handler) {
+    this.handlers.get(ev)?.delete(h);
+    this.socket?.off(ev, h);
+    return this;
+  }
+}
+
+let realtime: Realtime | null = null;
+export function getSocket() {
+  if (!realtime) realtime = new Realtime();
+  return realtime;
 }
 
 export function timeLabel(iso: string) {

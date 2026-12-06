@@ -8,7 +8,7 @@ import { registry } from './registry';
 export function attachRealtime(server: HttpServer, corsOrigin?: string[]) {
   const io = new IOServer(server, {
     path: '/socket.io',
-    ...(corsOrigin?.length ? { cors: { origin: corsOrigin, credentials: true } } : {}),
+    cors: corsOrigin === undefined ? { origin: true, credentials: true } : corsOrigin.length ? { origin: corsOrigin, credentials: true } : undefined,
   });
   registry.io = io;
 

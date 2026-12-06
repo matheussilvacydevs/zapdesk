@@ -13,7 +13,7 @@ const handle = app.getRequestHandler();
 await app.prepare();
 
 const server = createServer((req, res) => handle(req, res));
-attachRealtime(server);
+attachRealtime(server, []); // mesmo domínio: sem CORS
 registry.wa = new WhatsAppManager();
 await registry.wa.restoreAll();
 
