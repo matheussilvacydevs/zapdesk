@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { PLANS, TEST_PLAN, brl, planById } from '@/lib/plans';
 import { PageShell } from '@/components/page';
+import { CheckoutModal } from './checkout';
 import { Button, Card, ErrorText, Field, Input, PageHeader, cx } from '@/components/ui';
 
 type Data = {
@@ -26,7 +27,6 @@ const PAY: Record<string, [string, string]> = {
   PENDING: ['Aguardando', 'text-amber-700'], OVERDUE: ['Vencida', 'text-red-700'], RECEIVED: ['Paga', 'text-emerald-700'], CONFIRMED: ['Paga', 'text-emerald-700'],
   RECEIVED_IN_CASH: ['Paga', 'text-emerald-700'], REFUNDED: ['Estornada', 'text-slate-500'],
 };
-const METHOD: Record<string, string> = { PIX: 'Pix', BOLETO: 'Boleto', CREDIT_CARD: 'Cartão', UNDEFINED: 'Pix, boleto ou cartão' };
 const date = (d: string | null) => (d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('pt-BR') : '—');
 
 export default function AssinaturaPage() {
@@ -35,7 +35,7 @@ export default function AssinaturaPage() {
   const [doc, setDoc] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [checkout, setCheckout] = useState<string | null>(null);
 
   const load = useCallback(() => api<Data>('/api/billing').then((r) => { setD(r); setPlan((p) => r.company.plan ?? p); }), []);
   useEffect(() => { load(); }, [load]);
@@ -52,20 +52,12 @@ export default function AssinaturaPage() {
   async function pay() {
     setBusy(true);
     setError(null);
-    // abre a aba já no clique (evita bloqueio de pop-up) e depois aponta para a fatura
-    const win = window.open('about:blank', '_blank');
     try {
-      const r = await api<{ invoiceUrl: string | null }>('/api/billing/subscribe', { body: { plan, document: doc || undefined } });
+      const r = await api<{ payment: { id: string } | null }>('/api/billing/subscribe', { body: { plan, document: doc || undefined } });
       await load();
-      if (r.invoiceUrl) {
-        setLink(r.invoiceUrl);
-        if (win) win.location.href = r.invoiceUrl;
-      } else {
-        win?.close();
-        if (!changing) setError('Nenhuma cobrança em aberto no momento.');
-      }
+      if (r.payment) setCheckout(r.payment.id);
+      else if (!changing) setError('Nenhuma cobrança em aberto no momento.');
     } catch (e) {
-      win?.close();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -142,7 +134,7 @@ export default function AssinaturaPage() {
                           <td className="px-3 py-2.5 font-medium">{brl(p.value)}</td>
                           <td className={cx('px-3 py-2.5 font-medium', c)}>{l}</td>
                           <td className="px-3 py-2.5 text-slate-500">{date(p.paymentDate)}</td>
-                          <td className="px-5 py-2.5 text-right"><a href={p.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">Ver fatura <ExternalLink size={13} /></a></td>
+                          <td className="px-5 py-2.5 text-right">{(p.status === 'PENDING' || p.status === 'OVERDUE') && <button onClick={() => setCheckout(p.id)} className="mr-3 font-semibold text-emerald-700 hover:underline">Pagar</button>}<a href={p.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">Ver fatura <ExternalLink size={13} /></a></td>
                         </tr>
                       );
                     })}
@@ -185,8 +177,7 @@ export default function AssinaturaPage() {
                   {busy ? <Loader2 size={16} className="animate-spin" /> : <Lock size={15} />}
                   {changing ? `Mudar para ${chosen.name}` : upToDate ? 'Tudo em dia ✓' : open || d.company.hasSubscription ? 'Pagar agora' : `Assinar ${chosen.name}`}
                 </Button>
-                {link && <a href={link} target="_blank" rel="noreferrer" className="block text-center text-sm text-emerald-700 hover:underline">A fatura não abriu? Clique aqui</a>}
-                <p className="flex items-start gap-1.5 text-xs text-slate-500"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600" /> Pagamento processado pelo Asaas, por {METHOD.UNDEFINED}. A liberação é automática assim que o pagamento é confirmado.</p>
+                <p className="flex items-start gap-1.5 text-xs text-slate-500"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600" /> Pague aqui mesmo por Pix (QR Code), cartão ou boleto — processado pelo Asaas. A liberação é automática assim que o pagamento é confirmado.</p>
               </>
             )}
           </Card>
@@ -195,6 +186,7 @@ export default function AssinaturaPage() {
           )}
         </div>
       </div>
+      <CheckoutModal paymentId={checkout} document={d.company.document} onClose={() => { setCheckout(null); load(); }} onPaid={load} />
     </PageShell>
   );
 }
