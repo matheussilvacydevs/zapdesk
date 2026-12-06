@@ -1,7 +1,8 @@
-/** Empresa de demonstração: dados fictícios, nada sai pelo WhatsApp e configurações ficam travadas. */
-export const DEMO_COMPANY_ID = 'demo-preview';
-export const DEMO_CONNECTION_ID = 'demo-preview-conn';
-export const DEMO_EMAIL = 'preview@zapdesk.local';
+/**
+ * Empresas de demonstração: dados fictícios, nada sai pelo WhatsApp e configurações ficam travadas.
+ * Os ids delas e das conexões começam com "demo-" (os ids normais são cuid, sem hífen).
+ */
+export const isDemo = (id: string) => id.startsWith('demo-');
 
 /** O que o visitante pode alterar (o resto é só leitura). Os dados são refeitos todo dia. */
 export function demoAllows(method: string, pathname: string, contentType: string) {

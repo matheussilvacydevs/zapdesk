@@ -4,19 +4,17 @@ import bcrypt from 'bcryptjs';
 import { PrismaClient, type Prisma } from '@prisma/client';
 
 import { normalizeDbEnv } from '../src/lib/db-env';
-import { ensureDemo, refreshDemo } from '../src/server/demo';
+import { seedDemos } from '../src/server/demo';
 
 normalizeDbEnv();
 
 const prisma = new PrismaClient();
-// senha da conta de demonstração (só o hash; a conta só enxerga dados fictícios)
-const DEMO_HASH = '$2b$12$bN30Je3A/inXrgkEgq97guO6VHygaoBDD9WGOkiSPJx5DuPsGKNee';
 const SEED_EMAILS = (superEmail: string) => [superEmail, 'admin@zapdesk.local', 'ana@zapdesk.local', 'bruno@zapdesk.local'];
 
 async function main() {
   await base();
   // a demonstração nunca pode derrubar o deploy
-  await ensureDemo(prisma, DEMO_HASH).then((created) => (created ? console.log('Empresa de demonstração criada.') : refreshDemo(prisma, true))).catch((e) => console.error('[demo]', e));
+  await seedDemos(prisma).catch((e) => console.error('[demo]', e));
 }
 
 async function base() {

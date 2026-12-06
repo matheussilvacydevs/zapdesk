@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { DEMO_COMPANY_ID } from '@/lib/demo';
+import { isDemo } from '@/lib/demo';
 import { refreshDemo } from '@/server/demo';
 import { COOKIE, SESSION_COOKIE_OPTS, signSession } from '@/lib/auth';
 
@@ -31,7 +31,7 @@ async function login(req: Request) {
   } else if (!companyId || !user.company?.active) {
     return NextResponse.json({ error: 'Empresa suspensa. Fale com o suporte.' }, { status: 403 });
   }
-  if (companyId === DEMO_COMPANY_ID) await refreshDemo(prisma).catch((e) => console.error('[demo]', e));
+  if (isDemo(companyId)) await refreshDemo(prisma, companyId).catch((e) => console.error('[demo]', e));
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   const token = await signSession({ userId: user.id, companyId, role: user.role, name: user.name, sv: user.sessionVersion });
   const res = NextResponse.json({ ok: true });
