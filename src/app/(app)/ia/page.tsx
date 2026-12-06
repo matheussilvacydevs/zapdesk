@@ -89,7 +89,7 @@ export default function IaPage() {
             <p className="mb-3 text-sm text-slate-500">Tenta na ordem abaixo; se um falhar ou demorar, passa para o próximo. Desmarque os que não quiser usar.</p>
             <div className="grid gap-1.5 sm:grid-cols-2">
               {models.map((m, i) => (
-                <label key={m.rota} className={cx('flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm', isOn(m.rota) ? 'border-violet-200 bg-violet-50' : 'bg-white text-slate-400')}>
+                <label key={m.rota} className={cx('flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm', isOn(m.rota) ? 'border-violet-200 bg-violet-50' : 'bg-surface text-slate-400')}>
                   <input type="checkbox" checked={isOn(m.rota)} onChange={() => toggleModel(m.rota)} className="accent-violet-600" />
                   <span className="w-5 text-xs text-slate-400">{i + 1}.</span>
                   <span className="truncate">{m.nome}</span>

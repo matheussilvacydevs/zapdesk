@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessageCircle, MessagesSquare, Plug, Settings, Sparkles, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, initials } from '@/lib/client';
+import { AppearanceButton } from './appearance';
 import { cx } from './ui';
 import { isAdminRole, isManagerRole, useMe } from './session';
 
@@ -15,11 +16,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => setOpen(false), [path]);
   return (
     <div className="flex h-dvh flex-col overflow-hidden md:flex-row">
-      <header className="flex items-center gap-3 bg-slate-900 px-3 py-2 text-white md:hidden">
-        <button onClick={() => setOpen(true)} className="rounded p-1.5 hover:bg-slate-800" aria-label="Abrir menu"><Menu size={22} /></button>
+      <header className="flex items-center gap-3 bg-zinc-900 px-3 py-2 text-white md:hidden">
+        <button onClick={() => setOpen(true)} className="rounded p-1.5 hover:bg-zinc-800" aria-label="Abrir menu"><Menu size={22} /></button>
         <MessageCircle size={20} className="text-emerald-400" />
         <span className="font-semibold">ZapDesk</span>
-        <span className="ml-auto truncate text-xs text-slate-400">{me.company?.name}</span>
+        <span className="ml-auto truncate text-xs text-zinc-400">{me.company?.name}</span>
       </header>
       {open && <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => setOpen(false)} />}
       <div className={cx('fixed inset-y-0 left-0 z-50 flex transition-transform md:static md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
@@ -52,33 +53,34 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     window.location.href = '/login';
   }
   return (
-    <aside className="flex w-60 shrink-0 flex-col bg-slate-900 text-slate-300">
+    <aside className="flex w-60 shrink-0 flex-col bg-zinc-900 text-zinc-300">
       <div className="flex items-center gap-2 px-4 py-4">
         <div className="rounded-lg bg-emerald-500 p-1.5 text-white"><MessageCircle size={20} /></div>
         <div className="min-w-0 flex-1">
           <div className="font-bold text-white">ZapDesk</div>
-          <div className="truncate text-xs text-slate-400">{me.company?.name}</div>
+          <div className="truncate text-xs text-zinc-400">{me.company?.name}</div>
         </div>
-        {onClose && <button onClick={onClose} className="rounded p-1 hover:bg-slate-800 md:hidden" aria-label="Fechar menu"><X size={18} /></button>}
+        {onClose && <button onClick={onClose} className="rounded p-1 hover:bg-zinc-800 md:hidden" aria-label="Fechar menu"><X size={18} /></button>}
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 scroll-thin">
         {items.filter((i) => i.show).map((i) => (
           <Link
             key={i.href}
             href={i.href}
-            className={cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition', path.startsWith(i.href) ? 'bg-emerald-600 text-white' : 'hover:bg-slate-800 hover:text-white')}
+            className={cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition', path.startsWith(i.href) ? 'bg-emerald-600 text-white' : 'hover:bg-zinc-800 hover:text-white')}
           >
             <i.icon size={18} /> {i.label}
           </Link>
         ))}
       </nav>
-      <div className="flex items-center gap-2 border-t border-slate-800 p-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-xs font-bold text-white">{initials(me.name)}</div>
+      <div className="flex items-center gap-2 border-t border-zinc-800 p-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-white">{initials(me.name)}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-white">{me.name}</div>
-          <div className="text-[11px] text-slate-400">{{ SUPERADMIN: 'Super admin', ADMIN: 'Administrador', SUPERVISOR: 'Supervisor', AGENT: 'Atendente' }[me.role]}</div>
+          <div className="text-[11px] text-zinc-400">{{ SUPERADMIN: 'Super admin', ADMIN: 'Administrador', SUPERVISOR: 'Supervisor', AGENT: 'Atendente' }[me.role]}</div>
         </div>
-        <button onClick={logout} title="Sair" className="rounded p-1.5 hover:bg-slate-800"><LogOut size={16} /></button>
+        <AppearanceButton />
+        <button onClick={logout} title="Sair" className="rounded p-1.5 hover:bg-zinc-800"><LogOut size={16} /></button>
       </div>
     </aside>
   );

@@ -24,8 +24,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-emerald-600 to-teal-800 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow-2xl">
+    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-emerald-600 to-emerald-900 p-4">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-surface p-8 shadow-2xl">
         <div className="mb-2 flex items-center gap-2">
           <div className="rounded-xl bg-emerald-600 p-2 text-white"><MessageCircle /></div>
           <div>

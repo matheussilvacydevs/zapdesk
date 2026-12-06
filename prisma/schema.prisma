@@ -71,6 +71,7 @@ model Company {
   tags         Tag[]
   erp          ErpIntegration?
   ai           AiConfig?
+  stickers     Sticker[]
 }
 
 model User {
@@ -272,6 +273,18 @@ model AiConfig {
   instructions String  @default("")
   /// ferramentas do atendente (sugerir, melhorar, resumir)
   assistEnabled Boolean @default(true)
+}
+
+/// Biblioteca de figurinhas da empresa
+model Sticker {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  path      String
+  mime      String   @default("image/webp")
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }
 
 model ErpIntegration {

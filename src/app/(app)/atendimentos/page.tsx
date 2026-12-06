@@ -135,7 +135,7 @@ export default function AtendimentosPage() {
     setHasMore(older.length >= 60);
   }
 
-  async function send(body: string, opts: { internal?: boolean; file?: File }) {
+  async function send(body: string, opts: { internal?: boolean; file?: File; as?: string; stickerId?: string }) {
     if (!selected) return;
     try {
       let msg: Message;
@@ -143,9 +143,10 @@ export default function AtendimentosPage() {
         const fd = new FormData();
         fd.set('file', opts.file);
         fd.set('body', body);
+        fd.set('as', opts.as ?? 'auto');
         msg = await api(`/api/tickets/${selected.id}/messages`, { form: fd });
       } else {
-        msg = await api(`/api/tickets/${selected.id}/messages`, { body: { body, internal: opts.internal } });
+        msg = await api(`/api/tickets/${selected.id}/messages`, { body: { body, internal: opts.internal, stickerId: opts.stickerId } });
       }
       setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
     } catch (e) {

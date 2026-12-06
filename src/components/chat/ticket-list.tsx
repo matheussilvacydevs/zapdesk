@@ -30,7 +30,7 @@ type Props = {
 
 export function TicketList({ tab, setTab, tabs, tickets, selectedId, onSelect, search, setSearch, onNew, className }: Props) {
   return (
-    <div className={cx('w-full shrink-0 flex-col border-r border-slate-200 bg-white md:w-[300px] lg:w-[340px] xl:w-[360px]', className)}>
+    <div className={cx('w-full shrink-0 flex-col border-r border-slate-200 bg-surface md:w-[300px] lg:w-[340px] xl:w-[360px]', className)}>
       <div className="space-y-3 border-b p-3">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">

@@ -1,3 +1,4 @@
+import type { OutMedia } from '@/server/whatsapp/manager';
 import { prisma } from '@/lib/prisma';
 import { HttpError, route } from '@/lib/api';
 import { isManager } from '@/lib/auth';
@@ -31,7 +32,7 @@ export const POST = route<P>(async (req, s, { id }) => {
 
   let text = '';
   let internal = false;
-  let media: { path: string; mime: string; fileName: string } | undefined;
+  let media: OutMedia | undefined;
   if ((req.headers.get('content-type') ?? '').includes('multipart/form-data')) {
     const fd = await req.formData();
     text = String(fd.get('body') ?? '');
@@ -41,12 +42,24 @@ export const POST = route<P>(async (req, s, { id }) => {
       const max = isRemote() ? 4 * 1024 * 1024 : 30 * 1024 * 1024;
       if (file.size > max) throw new HttpError(400, `Arquivo maior que ${max / 1024 / 1024}MB`);
       const ext = file.name.includes('.') ? file.name.split('.').pop()! : 'bin';
-      media = { path: await storeMedia(s.companyId, Buffer.from(await file.arrayBuffer()), ext), mime: file.type || 'application/octet-stream', fileName: file.name };
+      const as = String(fd.get('as') ?? 'auto');
+      media = {
+        path: await storeMedia(s.companyId, Buffer.from(await file.arrayBuffer()), ext),
+        mime: (file.type || 'application/octet-stream').split(';')[0],
+        fileName: file.name,
+        as: (['auto', 'document', 'voice', 'sticker'] as const).find((x) => x === as) ?? 'auto',
+      };
     }
   } else {
     const b = await req.json();
     text = String(b.body ?? '');
     internal = !!b.internal;
+    if (b.stickerId) {
+      const st = await prisma.sticker.findFirst({ where: { id: String(b.stickerId), companyId: s.companyId } });
+      if (!st) throw new HttpError(404, 'Figurinha não encontrada');
+      media = { path: st.path, mime: st.mime, fileName: 'figurinha.webp', as: 'sticker' };
+      text = '';
+    }
   }
   if (!text.trim() && !media) throw new HttpError(400, 'Mensagem vazia');
 
@@ -56,6 +69,6 @@ export const POST = route<P>(async (req, s, { id }) => {
   if (t.status !== 'OPEN' || !t.userId) await updateTicket(id, { status: 'OPEN', userId: t.userId ?? s.userId, acceptedAt: t.acceptedAt ?? new Date(), botState: undefined });
 
   const company = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId } });
-  if (text.trim() && companySettings(company).signMessages) text = `*${s.name}:*\n${text}`;
+  if (text.trim() && media?.as !== 'sticker' && media?.as !== 'voice' && companySettings(company).signMessages) text = `*${s.name}:*\n${text}`;
   return sendToTicket(id, { text: text || undefined, media, userId: s.userId });
 });

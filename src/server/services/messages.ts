@@ -1,3 +1,4 @@
+import type { OutMedia } from '../whatsapp/manager';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -91,7 +92,7 @@ export function mediaTypeFromMime(mime: string) {
 
 type Outgoing = {
   text?: string;
-  media?: { path: string; mime: string; fileName: string };
+  media?: OutMedia;
   userId?: string | null;
   fromBot?: boolean;
 };
@@ -100,7 +101,8 @@ type Outgoing = {
 export async function sendToTicket(ticketId: string, out: Outgoing) {
   const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id: ticketId }, include: { contact: true } });
   const waId = `3EB0${randomBytes(9).toString('hex').toUpperCase()}`;
-  const type = out.media ? mediaTypeFromMime(out.media.mime) : 'text';
+  const as = out.media?.as;
+  const type = !out.media ? 'text' : as === 'document' ? 'document' : as === 'sticker' ? 'sticker' : as === 'voice' ? 'audio' : mediaTypeFromMime(out.media.mime);
   await wa().send(ticket.connectionId, ticket.contact.jid, {
     messageId: waId,
     text: out.text,

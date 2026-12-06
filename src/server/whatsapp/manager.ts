@@ -1,3 +1,4 @@
+import { toOggOpus, toStickerWebp } from './convert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import makeWASocket, {
@@ -33,8 +34,11 @@ export type SendPayload = {
   messageId: string;
   text?: string;
   /** caminho relativo dentro de MEDIA_DIR */
-  media?: { path: string; mime: string; fileName: string };
+  media?: OutMedia;
 };
+
+/** `as`: como o WhatsApp deve mostrar o arquivo (auto = pelo tipo; voice = mensagem de voz). */
+export type OutMedia = { path: string; mime: string; fileName: string; as?: 'auto' | 'document' | 'voice' | 'sticker' };
 
 const EXT: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4',
@@ -288,7 +292,11 @@ export class WhatsAppManager {
     if (p.media) {
       const buf = await fs.readFile(path.join(MEDIA_DIR, p.media.path));
       const mime = p.media.mime;
-      if (mime.startsWith('image/')) await s.sock.sendMessage(jid, { image: buf, mimetype: mime, caption: p.text }, opts);
+      const as = p.media.as ?? 'auto';
+      if (as === 'document') await s.sock.sendMessage(jid, { document: buf, mimetype: mime, fileName: p.media.fileName, caption: p.text }, opts);
+      else if (as === 'sticker') await s.sock.sendMessage(jid, { sticker: mime === 'image/webp' ? buf : await toStickerWebp(buf, mime) }, opts);
+      else if (as === 'voice') await s.sock.sendMessage(jid, { audio: mime.includes('ogg') ? buf : await toOggOpus(buf), mimetype: 'audio/ogg; codecs=opus', ptt: true }, opts);
+      else if (mime.startsWith('image/')) await s.sock.sendMessage(jid, { image: buf, mimetype: mime, caption: p.text }, opts);
       else if (mime.startsWith('video/')) await s.sock.sendMessage(jid, { video: buf, mimetype: mime, caption: p.text }, opts);
       else if (mime.startsWith('audio/')) await s.sock.sendMessage(jid, { audio: buf, mimetype: mime, ptt: mime.includes('ogg') }, opts);
       else await s.sock.sendMessage(jid, { document: buf, mimetype: mime, fileName: p.media.fileName, caption: p.text }, opts);

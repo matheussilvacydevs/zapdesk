@@ -1,8 +1,98 @@
 @import "tailwindcss";
 
-:root { color-scheme: light; }
+/* Tema: a classe .dark e o atributo data-accent ficam no <html> (ver src/lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-surface: #ffffff;
+}
+
+/* ---------- Paletas (cor principal) ----------
+   Os componentes usam as classes emerald-*; aqui elas viram a cor da paleta escolhida. */
+:root, [data-accent="esmeralda"] {
+  --brand-50: #ecfdf5; --brand-100: #d1fae5; --brand-200: #a7f3d0; --brand-300: #6ee7b7; --brand-400: #34d399;
+  --brand-500: #10b981; --brand-600: #059669; --brand-700: #047857; --brand-800: #065f46; --brand-900: #064e3b;
+}
+[data-accent="arlecchino"] {
+  /* preto, carmesim e prata */
+  --brand-50: #fdf2f3; --brand-100: #fbe3e6; --brand-200: #f6c7cd; --brand-300: #ee9aa5; --brand-400: #e0596b;
+  --brand-500: #cc2f45; --brand-600: #a8162c; --brand-700: #8a1124; --brand-800: #6e0f1f; --brand-900: #3f0711;
+}
+/* menu lateral quase preto, com detalhe carmesim no hover */
+[data-accent="arlecchino"] { --color-zinc-900: #0d0b0c; --color-zinc-800: #2a1418; }
+
+[data-accent="oceano"] {
+  --brand-50: #eff6ff; --brand-100: #dbeafe; --brand-200: #bfdbfe; --brand-300: #93c5fd; --brand-400: #60a5fa;
+  --brand-500: #3b82f6; --brand-600: #2563eb; --brand-700: #1d4ed8; --brand-800: #1e40af; --brand-900: #1e3a8a;
+}
+[data-accent="ambar"] {
+  --brand-50: #fff7ed; --brand-100: #ffedd5; --brand-200: #fed7aa; --brand-300: #fdba74; --brand-400: #fb923c;
+  --brand-500: #f97316; --brand-600: #ea580c; --brand-700: #c2410c; --brand-800: #9a3412; --brand-900: #7c2d12;
+}
+
+:root {
+  color-scheme: light;
+  --color-emerald-50: var(--brand-50); --color-emerald-100: var(--brand-100); --color-emerald-200: var(--brand-200);
+  --color-emerald-300: var(--brand-300); --color-emerald-400: var(--brand-400); --color-emerald-500: var(--brand-500);
+  --color-emerald-600: var(--brand-600); --color-emerald-700: var(--brand-700); --color-emerald-800: var(--brand-800);
+  --color-emerald-900: var(--brand-900);
+
+  --chat-bg: #efeae2;
+  --chat-dot: #d9d2c5;
+  --bubble-out: color-mix(in oklab, var(--brand-500) 20%, #ffffff);
+  --scroll-thumb: #cbd5e1;
+}
+
+/* ---------- Modo escuro ----------
+   A escala slate é invertida (fundos escuros, textos claros) e os tons claros das cores
+   viram tons escuros translúcidos. text-white continua branco (botões). */
+.dark {
+  color-scheme: dark;
+  --color-surface: #171a20;
+  --color-slate-50: #1c2027;
+  --color-slate-100: #0f1115;
+  --color-slate-200: #2b303a;
+  --color-slate-300: #3c424e;
+  --color-slate-400: #7d8594;
+  --color-slate-500: #9aa2b0;
+  --color-slate-600: #b6bdc8;
+  --color-slate-700: #ced3db;
+  --color-slate-800: #e5e8ed;
+  --color-slate-900: #f2f4f7;
+
+  --color-emerald-50: color-mix(in oklab, var(--brand-500) 12%, #171a20);
+  --color-emerald-100: color-mix(in oklab, var(--brand-500) 20%, #171a20);
+  --color-emerald-200: color-mix(in oklab, var(--brand-500) 32%, #171a20);
+  --color-emerald-700: var(--brand-400);
+  --color-emerald-800: var(--brand-300);
+
+  --color-violet-50: #221d33; --color-violet-100: #2c2342; --color-violet-200: #3d3160;
+  --color-violet-700: #c4b5fd; --color-violet-800: #ddd6fe;
+  --color-amber-50: #2a2213; --color-amber-100: #3a2d12; --color-amber-200: #5a4413;
+  --color-amber-700: #fcd34d; --color-amber-800: #fde68a; --color-amber-900: #fef3c7;
+  --color-sky-50: #10232f; --color-sky-100: #12303f; --color-sky-700: #7dd3fc;
+  --color-red-50: #2d1416; --color-red-200: #5c2328; --color-red-700: #f87171;
+
+  --chat-bg: #0e1013;
+  --chat-dot: color-mix(in oklab, var(--brand-500) 16%, #0e1013);
+  --bubble-out: color-mix(in oklab, var(--brand-600) 38%, #171a20);
+  --scroll-thumb: #3c424e;
+}
+/* Arlecchino no escuro: preto mais profundo e detalhes carmesim */
+.dark[data-accent="arlecchino"] {
+  --color-surface: #141214;
+  --color-slate-50: #1c191b;
+  --color-slate-100: #0b0a0b;
+  --color-slate-200: #2c2629;
+  --chat-bg: #0a0809;
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--color-slate-200); }
+}
+
 html, body { height: 100%; }
 body { @apply bg-slate-100 text-slate-800 antialiased; }
 .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-.chat-bg { background-color: #efeae2; background-image: radial-gradient(#d9d2c5 1px, transparent 1px); background-size: 18px 18px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 3px; }
+.chat-bg { background-color: var(--chat-bg); background-image: radial-gradient(var(--chat-dot) 1px, transparent 1px); background-size: 18px 18px; }

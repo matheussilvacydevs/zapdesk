@@ -33,7 +33,7 @@ export function ContactPanel({ ticket, tags, onClose }: { ticket: Ticket; tags: 
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-white lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:border-l lg:border-slate-200">
+    <div className="fixed inset-0 z-40 flex flex-col bg-surface lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:border-l lg:border-slate-200">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="font-semibold">Dados do contato</span>
         <button onClick={onClose} className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>
@@ -58,7 +58,7 @@ export function ContactPanel({ ticket, tags, onClose }: { ticket: Ticket; tags: 
                   key={t.id}
                   type="button"
                   onClick={() => setTagIds(on ? tagIds.filter((x) => x !== t.id) : [...tagIds, t.id])}
-                  className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'text-white' : 'bg-white text-slate-600')}
+                  className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'text-white' : 'bg-surface text-slate-600')}
                   style={on ? { background: t.color, borderColor: t.color } : { borderColor: t.color }}
                 >
                   {t.name}

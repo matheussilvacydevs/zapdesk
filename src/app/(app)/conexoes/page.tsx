@@ -176,7 +176,7 @@ function ConnectModal({ conn, onClose }: { conn: Conn; onClose: () => void }) {
     <Modal open onClose={onClose} title={`Conectar ${conn.name}`}>
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
         {([['qr', 'QR code', QrCode], ['code', 'Código pelo número', KeyRound]] as const).map(([k, label, Icon]) => (
-          <button key={k} onClick={() => { setMethod(k); setError(null); }} className={cx('flex items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium', method === k ? 'bg-white shadow text-emerald-700' : 'text-slate-600')}>
+          <button key={k} onClick={() => { setMethod(k); setError(null); }} className={cx('flex items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium', method === k ? 'bg-surface shadow text-emerald-700' : 'text-slate-600')}>
             <Icon size={15} /> {label}
           </button>
         ))}
@@ -203,7 +203,7 @@ function ConnectModal({ conn, onClose }: { conn: Conn; onClose: () => void }) {
           {showCode ? (
             <div className="text-center">
               <p className="mb-2 text-sm text-slate-500">Digite este código no celular:</p>
-              <div className="select-all rounded-xl bg-slate-900 py-4 font-mono text-4xl font-bold tracking-[0.25em] text-white">{conn.pairingCode}</div>
+              <div className="select-all rounded-xl bg-zinc-900 py-4 font-mono text-4xl font-bold tracking-[0.25em] text-white">{conn.pairingCode}</div>
             </div>
           ) : (
             <>

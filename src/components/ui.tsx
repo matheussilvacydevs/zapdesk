@@ -14,7 +14,7 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Bt
         'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed',
         size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm',
         variant === 'primary' && 'bg-emerald-600 text-white hover:bg-emerald-700',
-        variant === 'secondary' && 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+        variant === 'secondary' && 'border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50',
         variant === 'danger' && 'bg-red-600 text-white hover:bg-red-700',
         variant === 'ghost' && 'text-slate-600 hover:bg-slate-100',
         className,
@@ -24,15 +24,15 @@ export function Button({ variant = 'primary', size = 'md', className, ...p }: Bt
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx('w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100', className)} />;
+  return <input {...p} className={cx('w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100', className)} />;
 }
 
 export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...p} className={cx('w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100', className)} />;
+  return <textarea {...p} className={cx('w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100', className)} />;
 }
 
 export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cx('w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500', className)} />;
+  return <select {...p} className={cx('w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-emerald-500', className)} />;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -47,8 +47,8 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="inline-flex items-center gap-2 text-sm">
-      <span className={cx('relative h-5 w-9 rounded-full transition', checked ? 'bg-emerald-600' : 'bg-slate-300')}>
+    <button type="button" onClick={() => onChange(!checked)} className="inline-flex items-center gap-2 text-left text-sm">
+      <span className={cx('relative h-5 w-9 shrink-0 rounded-full transition', checked ? 'bg-emerald-600' : 'bg-slate-300')}>
         <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition', checked ? 'left-4.5' : 'left-0.5')} />
       </span>
       {label}
@@ -65,7 +65,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
-      <div className={cx('max-h-[90vh] w-full overflow-auto rounded-xl bg-white shadow-xl', wide ? 'max-w-2xl' : 'max-w-md')} onMouseDown={(e) => e.stopPropagation()}>
+      <div className={cx('max-h-[90vh] w-full overflow-auto rounded-xl bg-surface shadow-xl', wide ? 'max-w-2xl' : 'max-w-md')} onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b px-5 py-3">
           <h3 className="font-semibold">{title}</h3>
           <button onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
@@ -89,7 +89,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>{children}</div>;
+  return <div className={cx('rounded-xl border border-slate-200 bg-surface shadow-sm', className)}>{children}</div>;
 }
 
 export function Badge({ color, children }: { color?: string; children: ReactNode }) {

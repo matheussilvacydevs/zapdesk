@@ -10,7 +10,7 @@ type BotNode = { id: string; parentId: string | null; key: string; label: string
 type Queue = { id: string; name: string; color: string };
 
 const TYPES: Record<NodeType, { label: string; desc: string; color: string }> = {
-  MENU: { label: 'Submenu', desc: 'Mostra novas opções', color: 'bg-slate-700' },
+  MENU: { label: 'Submenu', desc: 'Mostra novas opções', color: 'bg-zinc-700' },
   QUEUE: { label: 'Transferir p/ setor', desc: 'Coloca o cliente na fila do setor', color: 'bg-emerald-600' },
   MESSAGE: { label: 'Mensagem', desc: 'Envia um texto informativo', color: 'bg-sky-600' },
   ERP_INVOICE: { label: '2ª via boleto/PIX', desc: 'Consulta faturas abertas no ERP', color: 'bg-amber-600' },
@@ -61,7 +61,7 @@ export default function ChatbotPage() {
       <div className={depth ? 'ml-3 border-l-2 border-dashed border-slate-200 pl-2 sm:ml-8 sm:pl-4' : ''}>
         {childrenOf(parentId).map((n) => (
           <div key={n.id} className="py-1.5">
-            <div className="flex items-center gap-2 rounded-lg border bg-white px-2 py-2 shadow-sm sm:gap-3 sm:px-3">
+            <div className="flex items-center gap-2 rounded-lg border bg-surface px-2 py-2 shadow-sm sm:gap-3 sm:px-3">
               {depth > 0 && <CornerDownRight size={14} className="text-slate-300" />}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">{n.key}</span>
               <div className="min-w-0 flex-1">
