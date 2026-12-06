@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import type { Role } from '@prisma/client';
 import { getSession, type Session } from './auth';
+import { DEMO_COMPANY_ID, demoAllows } from './demo';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -21,6 +22,8 @@ export function route<P = Record<string, string>>(
       if (opts.roles && !opts.roles.includes(s.role)) throw new HttpError(403, 'Sem permissão');
       if (s.blocked && !/^\/api\/(billing|auth|push|settings$)/.test(new URL(req.url).pathname))
         throw new HttpError(402, 'Assinatura pendente. Regularize em Assinatura para continuar usando o ZapDesk.');
+      if (s.companyId === DEMO_COMPANY_ID && s.role !== 'SUPERADMIN' && !demoAllows(req.method, new URL(req.url).pathname, req.headers.get('content-type') ?? ''))
+        throw new HttpError(403, 'Conta de demonstração: esta ação fica desativada aqui.');
       const result = await fn(req, s, (await ctx?.params) ?? ({} as P));
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true });

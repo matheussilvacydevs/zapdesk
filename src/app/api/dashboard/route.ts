@@ -1,10 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { MANAGERS, route } from '@/lib/api';
+import { startOfDayBR } from '@/lib/demo';
 
 export const GET = route(async (_req, s) => {
   const companyId = s.companyId;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfDayBR();
   const [byStatus, closedToday, newToday, byQueue, agents, closedTickets] = await Promise.all([
     prisma.ticket.groupBy({ by: ['status'], where: { companyId, status: { not: 'CLOSED' } }, _count: true }),
     prisma.ticket.count({ where: { companyId, status: 'CLOSED', closedAt: { gte: today } } }),

@@ -1,5 +1,6 @@
 import type { Server as IOServer } from 'socket.io';
 import { prisma } from '@/lib/prisma';
+import { DEMO_CONNECTION_ID } from '@/lib/demo';
 import type { WhatsAppManager } from './whatsapp/manager';
 
 /**
@@ -72,6 +73,15 @@ const remoteWa: WaApi = {
   markRead: (...args) => workerCall('/internal/wa/markRead', args),
 };
 
+/** Na conexão de demonstração nada sai para o WhatsApp: as ações só fingem que deram certo. */
 export function wa(): WaApi {
-  return registry.wa ?? remoteWa;
+  const real = registry.wa ?? remoteWa;
+  const demo = (id: string) => id === DEMO_CONNECTION_ID;
+  return {
+    send: async (...a) => (demo(a[0]) ? (undefined as never) : real.send(...a)),
+    start: async (...a) => (demo(a[0]) ? (undefined as never) : real.start(...a)),
+    logout: async (...a) => (demo(a[0]) ? (undefined as never) : real.logout(...a)),
+    checkNumber: async (...a) => (demo(a[0]) ? `${a[1]}@demo` : real.checkNumber(...a)),
+    markRead: async (...a) => (demo(a[0]) ? (undefined as never) : real.markRead(...a)),
+  };
 }
