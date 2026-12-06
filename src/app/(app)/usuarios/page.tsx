@@ -45,7 +45,7 @@ export default function UsuariosPage() {
     <PageShell>
       <PageHeader title="Usuários" subtitle="Atendentes, supervisores e administradores" actions={<Button onClick={() => { setError(null); setForm({ name: '', email: '', password: '', role: 'AGENT', active: true, queueIds: [] }); }}><Plus size={16} /> Novo usuário</Button>} />
       <Card>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
           <thead className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr><th className="px-5 py-3">Nome</th><th>Perfil</th><th>Setores</th><th>Status</th><th /></tr>
           </thead>
@@ -70,7 +70,7 @@ export default function UsuariosPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Card>
       <Modal open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar usuário' : 'Novo usuário'}>
         {form && (

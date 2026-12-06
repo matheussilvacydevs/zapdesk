@@ -27,6 +27,7 @@ export default function AtendimentosPage() {
   const [tags, setTags] = useState<Tag[]>([]);
   const [newOpen, setNewOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(false);
   const selectedRef = useRef<Ticket | null>(null);
   selectedRef.current = selected;
 
@@ -42,6 +43,7 @@ export default function AtendimentosPage() {
     api<Queue[]>('/api/queues').then(setQueues);
     api<User[]>('/api/users').then(setUsers).catch(() => {});
     api<Tag[]>('/api/tags').then(setTags);
+    api<{ config: { enabled: boolean; assistEnabled: boolean } | null }>('/api/ai').then((r) => setAiEnabled(!!r.config?.enabled && r.config.assistEnabled !== false)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function AtendimentosPage() {
 
   return (
     <div className="flex h-full">
-      <TicketList tab={tab} setTab={setTab} tabs={tabs} tickets={list} selectedId={selected?.id ?? null} onSelect={select} search={search} setSearch={setSearch} onNew={() => setNewOpen(true)} />
+      <TicketList className={selected ? 'hidden md:flex' : 'flex'} tab={tab} setTab={setTab} tabs={tabs} tickets={list} selectedId={selected?.id ?? null} onSelect={select} search={search} setSearch={setSearch} onNew={() => setNewOpen(true)} />
       {selected ? (
         <>
           <ChatPanel
@@ -181,11 +183,13 @@ export default function AtendimentosPage() {
             onToggleInfo={() => setShowInfo((v) => !v)}
             onLoadMore={loadMore}
             hasMore={hasMore}
+            onBack={() => { setSelected(null); setShowInfo(false); }}
+            aiEnabled={aiEnabled}
           />
           {showInfo && <ContactPanel ticket={selected} tags={tags} onClose={() => setShowInfo(false)} />}
         </>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-slate-50 text-slate-400">
+        <div className="hidden flex-1 flex-col items-center justify-center gap-3 bg-slate-50 text-slate-400 md:flex">
           <MessagesSquare size={56} strokeWidth={1.2} />
           <p>Selecione um atendimento para começar</p>
         </div>

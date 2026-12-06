@@ -1,6 +1,7 @@
 import type { BotNode, BotNodeType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatDoc, greetingByHour, isValidDoc, money, onlyDigits, renderTemplate } from '@/lib/utils';
+import { WANTS_HUMAN, aiBotReply } from '../ai/prompts';
 import { erpFor, type ErpClient } from '../erp';
 import { companySettings, isOpenNow } from '../services/hours';
 import { sendToTicket, storeMedia } from '../services/messages';
@@ -13,9 +14,16 @@ type BotState = {
   action?: ErpAction;
   invalid?: number;
   contractIds?: string[];
+  /** conversa livre com o assistente de IA */
+  mode?: 'ai';
+  aiNodeId?: string;
+  aiTurns?: number;
+  aiSince?: string;
 };
 
 const MAX_INVALID = 3;
+/** depois de tantas respostas da IA sem resolver, passa para um humano */
+const MAX_AI_TURNS = 15;
 const FOOTER = '\n\n*0* - Voltar ao menu principal\n*#* - Falar com um atendente';
 
 async function say(ticketId: string, text: string) {
@@ -54,12 +62,13 @@ async function showMenu(ticketId: string, companyId: string, nodeId: string | nu
 export async function botOnNewTicket(ticketId: string) {
   const { ticket } = await getCtx(ticketId);
   const greeting = renderTemplate(ticket.connection.greetingMessage, {
-    nome: ticket.contact.name,
+    // contatos sem nome real (ex.: ".") não viram "Olá .!"
+    nome: /\p{L}/u.test(ticket.contact.name) ? ticket.contact.name.split(' ')[0] : '',
     empresa: ticket.company.name,
     saudacao: greetingByHour(),
     protocolo: ticket.protocol,
   });
-  await showMenu(ticketId, ticket.companyId, null, `${greeting}\n\nDigite o número da opção desejada:`);
+  await showMenu(ticketId, ticket.companyId, null, `${greeting.replace(/ +([!?.,])/g, '$1')}\n\nDigite o número da opção desejada:`);
 }
 
 /** Tira o ticket do bot e coloca na fila de espera humana. */
@@ -78,6 +87,8 @@ export async function botOnMessage(ticketId: string, raw: string) {
 
   if (text === '#') return toHuman(ticketId, null);
   if (text === '0') return showMenu(ticketId, ticket.companyId, null, 'Menu principal:');
+
+  if (state.mode === 'ai') return aiTurn(ticketId, state);
 
   if (state.awaiting === 'document' && state.action) {
     if (!isValidDoc(text)) {
@@ -115,6 +126,12 @@ async function enterNode(ticketId: string, node: BotNode) {
     case 'MESSAGE':
       await setState(ticketId, { nodeId: node.parentId });
       return say(ticketId, `${node.message || node.label}${FOOTER}`);
+    case 'AI': {
+      const intro = node.message || `Oi! Sou o assistente virtual da *${ticket.company.name}*. Pode me perguntar o que precisar. 😊`;
+      await say(ticketId, `${intro}${FOOTER}`);
+      // a IA só vê a conversa a partir daqui (sem os menus da URA)
+      return setState(ticketId, { nodeId: node.parentId, mode: 'ai', aiNodeId: node.id, aiTurns: 0, aiSince: new Date().toISOString() });
+    }
     case 'ERP_INVOICE':
     case 'ERP_UNLOCK':
     case 'ERP_STATUS': {
@@ -195,4 +212,24 @@ async function runErp(ticketId: string, action: ErpAction, document: string, sta
     return toHuman(ticketId, null, 'Tive um problema ao consultar o sistema. Vou te transferir para um atendente.');
   }
   await setState(ticketId, { nodeId: state.nodeId });
+}
+
+/** Uma rodada de conversa com o assistente de IA. */
+async function aiTurn(ticketId: string, state: BotState) {
+  const node = state.aiNodeId ? await prisma.botNode.findUnique({ where: { id: state.aiNodeId } }) : null;
+  const last = await prisma.message.findFirst({ where: { ticketId, fromMe: false }, orderBy: { createdAt: 'desc' } });
+  if (last && WANTS_HUMAN.test(last.body)) return toHuman(ticketId, node?.queueId ?? null);
+  const turns = (state.aiTurns ?? 0) + 1;
+  if (turns > MAX_AI_TURNS) return toHuman(ticketId, node?.queueId ?? null, 'Vou te passar para um de nossos atendentes para continuar, aguarde um momento.');
+  let r: Awaited<ReturnType<typeof aiBotReply>>;
+  try {
+    r = await aiBotReply(ticketId, state.aiSince ? new Date(state.aiSince) : undefined);
+  } catch (e) {
+    console.error('[bot] IA', (e as Error).message);
+    r = null;
+  }
+  if (!r) return toHuman(ticketId, node?.queueId ?? null, 'O assistente virtual está indisponível agora. Vou te transferir para um atendente.');
+  if (r.handoff) return toHuman(ticketId, node?.queueId ?? null, r.text || null);
+  await setState(ticketId, { ...state, aiTurns: turns });
+  await say(ticketId, r.text);
 }

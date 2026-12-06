@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessageCircle, MessagesSquare, Plug, Settings, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
+import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessageCircle, MessagesSquare, Plug, Settings, Sparkles, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, initials } from '@/lib/client';
 import { cx } from './ui';
@@ -42,6 +42,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { href: '/setores', label: 'Setores', icon: Tags, show: isAdminRole(me.role) },
     { href: '/usuarios', label: 'Usuários', icon: Users, show: isAdminRole(me.role) },
     { href: '/chatbot', label: 'Chatbot / URA', icon: Bot, show: isAdminRole(me.role) },
+    { href: '/ia', label: 'Inteligência artificial', icon: Sparkles, show: isAdminRole(me.role) },
     { href: '/integracoes', label: 'Integração ERP', icon: Plug, show: isAdminRole(me.role) },
     { href: '/configuracoes', label: 'Configurações', icon: Settings, show: isAdminRole(me.role) },
     { href: '/empresas', label: 'Empresas', icon: Building2, show: me.role === 'SUPERADMIN' },

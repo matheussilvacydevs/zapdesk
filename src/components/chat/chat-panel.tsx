@@ -1,6 +1,7 @@
 'use client';
-import { ArrowLeftRight, Bot, Check, CheckCheck, Clock, FileText, Info, Lock, Paperclip, RotateCcw, Send, Undo2, X, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Bot, Check, CheckCheck, Clock, FileText, Info, Lock, NotebookPen, Paperclip, RotateCcw, Send, Sparkles, Undo2, Wand2, X, XCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { api } from '@/lib/client';
 import { formatPhone } from '@/lib/utils';
 import { cx } from '../ui';
 import { isManagerRole, type Me } from '../session';
@@ -20,8 +21,8 @@ function Media({ m }: { m: Message }) {
   if (!m.mediaPath) return null;
   const src = `/api/media/${m.mediaPath}`;
   if (m.type === 'image' || m.type === 'sticker') return <a href={src} target="_blank"><img src={src} alt="" className={cx('mb-1 rounded-lg', m.type === 'sticker' ? 'w-32' : 'max-h-72 max-w-full')} /></a>;
-  if (m.type === 'video') return <video src={src} controls className="mb-1 max-h-72 rounded-lg" />;
-  if (m.type === 'audio') return <audio src={src} controls className="mb-1 w-64" />;
+  if (m.type === 'video') return <video src={src} controls className="mb-1 max-h-72 max-w-full rounded-lg" />;
+  if (m.type === 'audio') return <audio src={src} controls className="mb-1 w-56 max-w-full sm:w-64" />;
   return (
     <a href={src} target="_blank" className="mb-1 flex items-center gap-2 rounded-lg bg-black/5 p-2 text-sm hover:bg-black/10">
       <FileText size={28} className="text-red-500" />
@@ -52,9 +53,15 @@ type Props = {
   onToggleInfo: () => void;
   onLoadMore: () => void;
   hasMore: boolean;
+  /** volta para a lista (celular) */
+  onBack?: () => void;
+  aiEnabled?: boolean;
 };
 
-export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction, onTransfer, onToggleInfo, onLoadMore, hasMore }: Props) {
+export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction, onTransfer, onToggleInfo, onLoadMore, hasMore, onBack, aiEnabled }: Props) {
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [internal, setInternal] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -68,7 +75,21 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
   const mine = ticket.userId === me.id;
   const canWrite = ticket.status !== 'CLOSED' && (mine || !ticket.userId || isManagerRole(me.role));
 
-  useEffect(() => { setText(''); setFile(null); setInternal(false); stickToBottom.current = true; }, [ticket.id]);
+  useEffect(() => { setText(''); setFile(null); setInternal(false); setSummary(null); setAiOpen(false); stickToBottom.current = true; }, [ticket.id]);
+
+  async function runAi(action: 'suggest' | 'improve' | 'summarize') {
+    setAiOpen(false);
+    setAiBusy(action === 'suggest' ? 'Pensando numa resposta…' : action === 'improve' ? 'Melhorando o texto…' : 'Resumindo a conversa…');
+    try {
+      const r = await api<{ text: string }>(`/api/tickets/${ticket.id}/ai`, { body: { action, text } });
+      if (action === 'summarize') setSummary(r.text);
+      else { setText(r.text); setInternal(false); inputRef.current?.focus(); }
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setAiBusy(null);
+    }
+  }
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -114,29 +135,31 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {/* Cabeçalho */}
-      <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
+      <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-2 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+        {onBack && <button onClick={onBack} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 md:hidden" aria-label="Voltar"><ArrowLeft size={20} /></button>}
         <Avatar name={ticket.contact.name} url={ticket.contact.avatarUrl} size={38} />
         <button onClick={onToggleInfo} className="min-w-0 flex-1 text-left">
           <div className="truncate font-semibold">{ticket.contact.name}</div>
           <div className="truncate text-xs text-slate-500">
-            {formatPhone(ticket.contact.number)} · Protocolo {ticket.protocol}
+            {formatPhone(ticket.contact.number)}
+            <span className="hidden sm:inline"> · Protocolo {ticket.protocol}</span>
             {ticket.queue && <> · {ticket.queue.name}</>}
-            {ticket.user && <> · {ticket.user.name}</>}
+            {ticket.user && <span className="hidden sm:inline"> · {ticket.user.name}</span>}
           </div>
         </button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           {(ticket.status === 'PENDING' || ticket.status === 'BOT') && (
-            <button onClick={() => onAction('accept')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">Aceitar</button>
+            <button onClick={() => onAction('accept')} className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 sm:px-3">Aceitar</button>
           )}
           {ticket.status !== 'CLOSED' && (
             <>
               <IconBtn title="Transferir" onClick={onTransfer}><ArrowLeftRight size={17} /></IconBtn>
-              {ticket.status === 'OPEN' && <IconBtn title="Devolver para a fila" onClick={() => onAction('return')}><Undo2 size={17} /></IconBtn>}
-              <button onClick={() => onAction('close')} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50">Encerrar</button>
+              {ticket.status === 'OPEN' && <span className="hidden sm:inline-flex"><IconBtn title="Devolver para a fila" onClick={() => onAction('return')}><Undo2 size={17} /></IconBtn></span>}
+              <button onClick={() => onAction('close')} title="Encerrar" className="inline-flex items-center gap-1 rounded-lg border border-red-200 p-2 text-sm font-medium text-red-600 hover:bg-red-50 sm:px-3 sm:py-1.5"><XCircle size={16} className="sm:hidden" /><span className="hidden sm:inline">Encerrar</span></button>
             </>
           )}
           {ticket.status === 'CLOSED' && (
-            <button onClick={() => onAction('reopen')} className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"><RotateCcw size={15} /> Reabrir</button>
+            <button onClick={() => onAction('reopen')} className="inline-flex items-center gap-1 rounded-lg border p-2 text-sm hover:bg-slate-50 sm:px-3 sm:py-1.5"><RotateCcw size={15} /><span className="hidden sm:inline">Reabrir</span></button>
           )}
           <IconBtn title="Dados do contato" onClick={onToggleInfo}><Info size={17} /></IconBtn>
         </div>
@@ -149,7 +172,7 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        className="chat-bg flex-1 space-y-1 overflow-y-auto px-[6%] py-4 scroll-thin"
+        className="chat-bg flex-1 space-y-1 overflow-y-auto px-2 py-3 scroll-thin sm:px-[6%] sm:py-4"
       >
         {hasMore && (
           <div className="text-center">
@@ -169,7 +192,7 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
               {showProto && <div className="my-2 text-center text-[11px] text-slate-500">— Atendimento {protocol} —</div>}
               {m.internal ? (
                 <div className="my-2 flex justify-center">
-                  <div className="max-w-[80%] rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+                  <div className="max-w-[90%] rounded-lg border border-amber-200 sm:max-w-[80%] bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
                     <Lock size={11} className="mr-1 inline" />
                     {m.user && <strong>{m.user.name}: </strong>}{m.body}
                     <span className="ml-2 text-[10px] text-amber-600">{new Date(m.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -177,7 +200,7 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
                 </div>
               ) : (
                 <div className={cx('flex', m.fromMe ? 'justify-end' : 'justify-start')}>
-                  <div className={cx('max-w-[70%] rounded-lg px-2.5 py-1.5 text-sm shadow-sm', m.fromMe ? (m.fromBot ? 'bg-violet-100' : 'bg-[#d9fdd3]') : 'bg-white')}>
+                  <div className={cx('max-w-[85%] rounded-lg px-2.5 py-1.5 text-sm shadow-sm md:max-w-[70%]', m.fromMe ? (m.fromBot ? 'bg-violet-100' : 'bg-[#d9fdd3]') : 'bg-white')}>
                     {m.fromBot && <div className="mb-0.5 flex items-center gap-1 text-[11px] font-semibold text-violet-700"><Bot size={11} /> Chatbot</div>}
                     <Media m={m} />
                     {m.body && <div className="whitespace-pre-wrap break-words">{formatBody(m.body)}</div>}
@@ -198,7 +221,28 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
         <div className="border-t bg-violet-50 px-4 py-2 text-xs text-violet-700">Este contato está no chatbot. Aceite o atendimento para assumir a conversa.</div>
       )}
       {canWrite ? (
-        <div className={cx('relative border-t p-3', internal ? 'bg-amber-50' : 'bg-white')}>
+        <div className={cx('relative border-t p-2 sm:p-3', internal ? 'bg-amber-50' : 'bg-white')}>
+          {summary && (
+            <div className="mb-2 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700"><Sparkles size={13} /> Resumo da conversa</div>
+              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-slate-700 scroll-thin">{summary}</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button onClick={async () => { await onSend(`Resumo (IA):\n${summary}`, { internal: true }).catch(() => {}); setSummary(null); }} className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-violet-700"><NotebookPen size={13} /> Salvar como nota interna</button>
+                <button onClick={() => setSummary(null)} className="rounded-lg px-2.5 py-1 text-xs text-slate-600 hover:bg-violet-100">Fechar</button>
+              </div>
+            </div>
+          )}
+          {aiBusy && <div className="mb-2 flex items-center gap-2 text-xs text-violet-700"><Sparkles size={13} className="animate-pulse" /> {aiBusy}</div>}
+          {aiOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setAiOpen(false)} />
+              <div className="absolute bottom-full left-2 z-20 mb-1 w-64 overflow-hidden rounded-lg border bg-white text-sm shadow-lg sm:left-3">
+                <button onClick={() => runAi('suggest')} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-violet-50"><Sparkles size={15} className="text-violet-600" /> Sugerir resposta</button>
+                <button onClick={() => runAi('improve')} disabled={!text.trim()} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-violet-50 disabled:opacity-40"><Wand2 size={15} className="text-violet-600" /> Melhorar meu texto</button>
+                <button onClick={() => runAi('summarize')} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-violet-50"><NotebookPen size={15} className="text-violet-600" /> Resumir conversa</button>
+              </div>
+            </>
+          )}
           {qrMatches.length > 0 && (
             <div className="absolute bottom-full left-3 right-3 mb-1 overflow-hidden rounded-lg border bg-white shadow-lg">
               {qrMatches.map((r, i) => (
@@ -215,7 +259,10 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
               <button onClick={() => setFile(null)}><X size={14} /></button>
             </div>
           )}
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-1 sm:gap-2">
+            {aiEnabled && (
+              <button onClick={() => setAiOpen((v) => !v)} disabled={!!aiBusy} title="Inteligência artificial" className="rounded-lg p-2 text-violet-600 hover:bg-violet-50 disabled:opacity-40"><Sparkles size={20} /></button>
+            )}
             <button onClick={() => fileRef.current?.click()} disabled={internal} title="Anexar arquivo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><Paperclip size={20} /></button>
             <input ref={fileRef} type="file" hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
             <textarea
@@ -224,8 +271,8 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
               onChange={(e) => { setText(e.target.value); setQrIndex(0); }}
               onKeyDown={onKey}
               rows={Math.min(6, Math.max(1, text.split('\n').length))}
-              placeholder={internal ? 'Nota interna (o cliente não vê)…' : 'Digite uma mensagem ou / para respostas rápidas'}
-              className="max-h-40 flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-400"
+              placeholder={internal ? 'Nota interna (o cliente não vê)…' : 'Mensagem…'}
+              className="max-h-40 min-w-0 flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-emerald-400 sm:text-sm"
             />
             <button
               onClick={() => { setInternal(!internal); setFile(null); }}

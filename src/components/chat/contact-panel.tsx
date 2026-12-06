@@ -33,7 +33,7 @@ export function ContactPanel({ ticket, tags, onClose }: { ticket: Ticket; tags: 
   }
 
   return (
-    <div className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
+    <div className="fixed inset-0 z-40 flex flex-col bg-white lg:static lg:z-auto lg:w-80 lg:shrink-0 lg:border-l lg:border-slate-200">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="font-semibold">Dados do contato</span>
         <button onClick={onClose} className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>

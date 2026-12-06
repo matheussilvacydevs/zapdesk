@@ -27,7 +27,7 @@ export default function EmpresasPage() {
     <PageShell>
       <PageHeader title="Empresas" subtitle="Provedores clientes da plataforma (multiempresa)" actions={<Button onClick={() => { setError(null); setForm({ name: '', document: '', adminName: '', adminEmail: '', adminPassword: '' }); }}><Plus size={16} /> Nova empresa</Button>} />
       <Card>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
           <thead className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Empresa</th><th>Usuários</th><th>Conexões</th><th>Atendimentos</th><th>Ativa</th></tr></thead>
           <tbody>
             {list.map((c) => (
@@ -38,7 +38,7 @@ export default function EmpresasPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Card>
       <Modal open={!!form} onClose={() => setForm(null)} title="Nova empresa">
         {form && (

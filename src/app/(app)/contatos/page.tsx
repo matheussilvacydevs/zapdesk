@@ -38,7 +38,7 @@ export default function ContatosPage() {
       <Card>
         {!list.length && <Empty>Nenhum contato encontrado.</Empty>}
         {!!list.length && (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
             <thead className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Nome</th><th>WhatsApp</th><th>CPF/CNPJ</th><th>Etiquetas</th><th>Atendimentos</th></tr></thead>
             <tbody>
               {list.map((c) => (
@@ -51,7 +51,7 @@ export default function ContatosPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
       <Modal open={!!form} onClose={() => setForm(null)} title="Novo contato">

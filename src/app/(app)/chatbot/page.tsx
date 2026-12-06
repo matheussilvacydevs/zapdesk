@@ -5,7 +5,7 @@ import { api } from '@/lib/client';
 import { PageShell } from '@/components/page';
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea } from '@/components/ui';
 
-type NodeType = 'MENU' | 'QUEUE' | 'MESSAGE' | 'ERP_INVOICE' | 'ERP_UNLOCK' | 'ERP_STATUS';
+type NodeType = 'MENU' | 'QUEUE' | 'MESSAGE' | 'ERP_INVOICE' | 'ERP_UNLOCK' | 'ERP_STATUS' | 'AI';
 type BotNode = { id: string; parentId: string | null; key: string; label: string; type: NodeType; message: string | null; queueId: string | null; order: number };
 type Queue = { id: string; name: string; color: string };
 
@@ -16,6 +16,7 @@ const TYPES: Record<NodeType, { label: string; desc: string; color: string }> = 
   ERP_INVOICE: { label: '2ª via boleto/PIX', desc: 'Consulta faturas abertas no ERP', color: 'bg-amber-600' },
   ERP_UNLOCK: { label: 'Desbloqueio de confiança', desc: 'Libera o acesso via ERP', color: 'bg-amber-600' },
   ERP_STATUS: { label: 'Situação do contrato', desc: 'Mostra status dos contratos no ERP', color: 'bg-amber-600' },
+  AI: { label: 'Assistente IA', desc: 'A inteligência artificial conversa e tira dúvidas', color: 'bg-violet-600' },
 };
 
 export default function ChatbotPage() {
@@ -39,7 +40,7 @@ export default function ChatbotPage() {
     if (!edit) return;
     setError(null);
     try {
-      const body = { key: edit.key, label: edit.label, type: edit.type, message: edit.message || null, queueId: edit.type === 'QUEUE' ? edit.queueId : null, order: edit.order ?? 0, parentId: edit.parentId ?? null };
+      const body = { key: edit.key, label: edit.label, type: edit.type, message: edit.message || null, queueId: edit.type === 'QUEUE' || edit.type === 'AI' ? edit.queueId : null, order: edit.order ?? 0, parentId: edit.parentId ?? null };
       if (edit.id) await api(`/api/bot/${edit.id}`, { method: 'PATCH', body });
       else await api('/api/bot', { body });
       setEdit(null);
@@ -57,17 +58,17 @@ export default function ChatbotPage() {
 
   function Tree({ parentId, depth }: { parentId: string | null; depth: number }) {
     return (
-      <div className={depth ? 'ml-8 border-l-2 border-dashed border-slate-200 pl-4' : ''}>
+      <div className={depth ? 'ml-3 border-l-2 border-dashed border-slate-200 pl-2 sm:ml-8 sm:pl-4' : ''}>
         {childrenOf(parentId).map((n) => (
           <div key={n.id} className="py-1.5">
-            <div className="flex items-center gap-3 rounded-lg border bg-white px-3 py-2 shadow-sm">
+            <div className="flex items-center gap-2 rounded-lg border bg-white px-2 py-2 shadow-sm sm:gap-3 sm:px-3">
               {depth > 0 && <CornerDownRight size={14} className="text-slate-300" />}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">{n.key}</span>
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{n.label}</div>
-                {n.type === 'QUEUE' && <div className="text-xs text-slate-500">→ {queues.find((q) => q.id === n.queueId)?.name ?? 'Fila geral'}</div>}
+                <div className="truncate font-medium">{n.label}</div>
+                {(n.type === 'QUEUE' || n.type === 'AI') && <div className="truncate text-xs text-slate-500">{n.type === 'AI' ? 'Se precisar de humano → ' : '→ '}{queues.find((q) => q.id === n.queueId)?.name ?? 'Fila geral'}</div>}
               </div>
-              <span className={`rounded px-2 py-0.5 text-[11px] text-white ${TYPES[n.type].color}`}>{TYPES[n.type].label}</span>
+              <span className={`hidden rounded px-2 py-0.5 text-[11px] text-white sm:inline ${TYPES[n.type].color}`}>{TYPES[n.type].label}</span>
               {n.type === 'MENU' && <Button variant="ghost" size="sm" onClick={() => openNew(n.id)} title="Adicionar opção"><Plus size={14} /></Button>}
               <Button variant="ghost" size="sm" onClick={() => { setError(null); setEdit(n); }}><Pencil size={14} /></Button>
               <Button variant="ghost" size="sm" onClick={() => remove(n)}><Trash2 size={14} /></Button>
@@ -94,6 +95,7 @@ export default function ChatbotPage() {
           <p>3. <b>0</b> volta ao menu principal e <b>#</b> chama um atendente (teclas reservadas).</p>
           <p>4. Opções de ERP pedem o CPF/CNPJ (só na primeira vez) e consultam o sistema do provedor.</p>
           <p>5. Após 3 respostas inválidas, o cliente é transferido para um atendente.</p>
+          <p>6. <b>Assistente IA</b>: o cliente conversa com a inteligência artificial até resolver ou pedir um humano.</p>
         </Card>
       </div>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Editar opção' : 'Nova opção'} wide>
@@ -108,8 +110,14 @@ export default function ChatbotPage() {
                 {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v.label} — {v.desc}</option>)}
               </Select>
             </Field>
-            {edit.type === 'QUEUE' && (
-              <Field label="Setor">
+            {edit.type === 'AI' && (
+              <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-800">
+                O cliente conversa livremente com a IA, que responde usando as <b>informações da empresa</b> cadastradas em Integrações › Inteligência artificial.
+                Quando ele pedir um humano (ou a IA não souber), é transferido para o setor abaixo.
+              </p>
+            )}
+            {(edit.type === 'QUEUE' || edit.type === 'AI') && (
+              <Field label={edit.type === 'AI' ? 'Setor para transferir quando precisar de humano' : 'Setor'}>
                 <Select value={edit.queueId ?? ''} onChange={(e) => setEdit({ ...edit, queueId: e.target.value || null })}>
                   <option value="">— Fila geral —</option>
                   {queues.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
@@ -117,7 +125,7 @@ export default function ChatbotPage() {
               </Field>
             )}
             <Field
-              label={edit.type === 'MENU' ? 'Título do submenu' : edit.type === 'MESSAGE' ? 'Mensagem' : edit.type?.startsWith('ERP') ? 'Mensagem pedindo CPF/CNPJ (opcional)' : 'Mensagem ao transferir (opcional)'}
+              label={edit.type === 'MENU' ? 'Título do submenu' : edit.type === 'MESSAGE' ? 'Mensagem' : edit.type?.startsWith('ERP') ? 'Mensagem pedindo CPF/CNPJ (opcional)' : edit.type === 'AI' ? 'Mensagem de boas-vindas do assistente (opcional)' : 'Mensagem ao transferir (opcional)'}
             >
               <Textarea rows={edit.type === 'MESSAGE' ? 6 : 3} value={edit.message ?? ''} onChange={(e) => setEdit({ ...edit, message: e.target.value })} />
             </Field>

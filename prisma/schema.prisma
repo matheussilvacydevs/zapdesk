@@ -42,6 +42,7 @@ enum BotNodeType {
   ERP_INVOICE
   ERP_UNLOCK
   ERP_STATUS
+  AI
 }
 
 enum ErpType {
@@ -69,6 +70,7 @@ model Company {
   botNodes     BotNode[]
   tags         Tag[]
   erp          ErpIntegration?
+  ai           AiConfig?
 }
 
 model User {
@@ -254,6 +256,22 @@ model BotNode {
   queueId   String?
   queue     Queue?      @relation(fields: [queueId], references: [id], onDelete: SetNull)
   order     Int         @default(0)
+}
+
+/// Inteligência artificial da empresa (provedores Zone em cascata)
+model AiConfig {
+  id           String  @id @default(cuid())
+  companyId    String  @unique
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enabled      Boolean @default(false)
+  baseUrl      String  @default("https://zone.api.br")
+  apiKey       String  @default("")
+  /// rotas dos modelos ativos, na ordem de tentativa (vazio = todos)
+  models       Json    @default("[]")
+  /// informações da empresa usadas pela IA (planos, horários, regras...)
+  instructions String  @default("")
+  /// ferramentas do atendente (sugerir, melhorar, resumir)
+  assistEnabled Boolean @default(true)
 }
 
 model ErpIntegration {

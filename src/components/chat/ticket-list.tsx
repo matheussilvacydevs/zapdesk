@@ -25,11 +25,12 @@ type Props = {
   search: string;
   setSearch: (s: string) => void;
   onNew: () => void;
+  className?: string;
 };
 
-export function TicketList({ tab, setTab, tabs, tickets, selectedId, onSelect, search, setSearch, onNew }: Props) {
+export function TicketList({ tab, setTab, tabs, tickets, selectedId, onSelect, search, setSearch, onNew, className }: Props) {
   return (
-    <div className="flex w-[360px] shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div className={cx('w-full shrink-0 flex-col border-r border-slate-200 bg-white md:w-[300px] lg:w-[340px] xl:w-[360px]', className)}>
       <div className="space-y-3 border-b p-3">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
@@ -38,7 +39,7 @@ export function TicketList({ tab, setTab, tabs, tickets, selectedId, onSelect, s
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar nome, número, CPF, protocolo"
-              className="w-full rounded-lg bg-slate-100 py-2 pl-8 pr-3 text-sm outline-none focus:ring-2 focus:ring-emerald-200"
+              className="w-full rounded-lg bg-slate-100 py-2 pl-8 pr-3 text-base outline-none sm:text-sm focus:ring-2 focus:ring-emerald-200"
             />
           </div>
           <button onClick={onNew} title="Novo atendimento" className="rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-700"><Plus size={18} /></button>
@@ -71,7 +72,7 @@ export function TicketList({ tab, setTab, tabs, tickets, selectedId, onSelect, s
                 <span className={cx('shrink-0 text-[11px]', t.unreadCount ? 'font-semibold text-emerald-600' : 'text-slate-400')}>{timeLabel(t.lastMessageAt)}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs text-slate-500">{t.lastMessage || '—'}</span>
+                <span className="truncate text-xs text-slate-500">{t.lastMessage?.replace(/[*_~]/g, '') || '—'}</span>
                 {t.unreadCount > 0 && <span className="shrink-0 rounded-full bg-emerald-500 px-1.5 text-[10px] font-bold text-white">{t.unreadCount}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1">
