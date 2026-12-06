@@ -77,9 +77,11 @@ const server = createServer(async (req, res) => {
 });
 
 // Sem APP_URL, aceita qualquer origem (o acesso continua exigindo token válido)
-attachRealtime(server, origins.length ? origins : undefined);
+// Qualquer endereço do painel (domínio principal, previews da Vercel, domínio próprio):
+// o acesso é protegido pelo token assinado com JWT_SECRET, não pela origem.
+attachRealtime(server);
 await wa.restoreAll();
 server.listen(port, '0.0.0.0', () => {
-  console.log(`> Worker ZapDesk na porta ${port} (painel permitido: ${origins.join(', ') || 'qualquer origem'})`);
+  console.log(`> Worker ZapDesk na porta ${port} (painel: ${origins.join(', ') || 'não informado'})`);
   startPublicEndpoint(port).catch((e) => console.error('[tunnel]', e));
 });

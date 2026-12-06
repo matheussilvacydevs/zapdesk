@@ -36,6 +36,18 @@ export default function ConexoesPage() {
     return () => { s.off('connection:update', on); };
   }, []);
 
+  // Reserva: enquanto a janela de conexão estiver aberta, consulta o QR/código também por HTTP
+  // (cobre o caso do tempo real cair ou ser bloqueado pela rede)
+  useEffect(() => {
+    if (!qrFor) return;
+    const tick = () => api<Conn[]>('/api/connections').then((l) => {
+      setList(l);
+      if (l.find((c) => c.id === qrFor)?.status === 'CONNECTED') setQrFor(null);
+    }).catch(() => {});
+    const t = setInterval(tick, 3000);
+    return () => clearInterval(t);
+  }, [qrFor]);
+
   async function add() {
     const name = prompt('Nome da conexão (ex.: Suporte, Financeiro):');
     if (!name) return;
