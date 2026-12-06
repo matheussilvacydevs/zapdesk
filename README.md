@@ -42,10 +42,26 @@ npx tsx scripts/simulate-bot.ts                   # roteiro padrão
 npx tsx scripts/simulate-bot.ts "oi" "2" "1"      # roteiro próprio
 ```
 
+## Deploy no Railway
+
+1. Em railway.app: **New Project → Deploy from GitHub repo** → escolha este repositório.
+2. No projeto: **+ New → Database → PostgreSQL**.
+3. No serviço do app, aba **Variables**:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `JWT_SECRET` = uma string aleatória longa
+   - `SEED_PASSWORD` = senha inicial das contas (se omitida, uma aleatória aparece no log do 1º deploy)
+   - `STORAGE_DIR` = `/data`
+   - `COOKIE_SECURE` = `true`
+4. Aba **Settings → Volumes**: adicione um volume montado em `/data` (guarda a sessão do WhatsApp e as mídias).
+5. Aba **Settings → Networking → Generate Domain** para ganhar o link público.
+
+Mantenha **1 réplica** (a sessão do WhatsApp não pode rodar em duas instâncias).
+
 ## Produção (Docker)
 
 ```bash
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+echo "SEED_PASSWORD=troque-esta-senha" >> .env
 docker compose up -d --build
 ```
 

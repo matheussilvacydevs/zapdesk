@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, type Prisma } from '@prisma/client';
 
@@ -10,7 +11,9 @@ async function main() {
     console.log('Seed já aplicado.');
     return;
   }
-  const pass = await bcrypt.hash(process.env.SEED_PASSWORD ?? '123456', 10);
+  // Em produção, sem SEED_PASSWORD definida, gera uma senha aleatória (mostrada uma única vez no log).
+  const plain = process.env.SEED_PASSWORD || (process.env.NODE_ENV === 'production' ? randomBytes(9).toString('base64url') : '123456');
+  const pass = await bcrypt.hash(plain, 10);
 
   const company = await prisma.company.create({ data: { name: 'Provedor Demo', document: '00000000000191' } });
   const [fin, sup, com] = await Promise.all(
@@ -56,7 +59,7 @@ async function main() {
       { companyId: company.id, name: 'Visita agendada', color: '#0ea5e9' },
     ],
   });
-  console.log('Seed OK. Logins (senha 123456): super@zapdesk.local, admin@zapdesk.local, ana@zapdesk.local, bruno@zapdesk.local');
+  console.log(`Seed OK. Senha inicial: ${plain} — logins: super@zapdesk.local, admin@zapdesk.local, ana@zapdesk.local, bruno@zapdesk.local`);
 }
 
 main().finally(() => prisma.$disconnect());
