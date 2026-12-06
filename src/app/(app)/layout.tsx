@@ -5,6 +5,7 @@ import { SessionProvider, type Me } from '@/components/session';
 import { AppShell } from '@/components/sidebar';
 import { billingState } from '@/server/billing/state';
 import { getPlatform } from '@/server/platform';
+import { isOwnerEmail } from '@/server/owner';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
@@ -20,6 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const me: Me = {
     ...user,
     companyId: s.companyId,
+    owner: global && isOwnerEmail(user.email),
     company,
     queueIds: user.queues.map((q) => q.queueId),
     // administrador global troca de empresa pelo menu

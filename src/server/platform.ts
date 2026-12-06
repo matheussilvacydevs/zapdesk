@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 
 /** Configurações globais do ZapDesk (só administradores globais editam). Ficam na tabela SystemSetting. */
 export type PlatformSettings = {
-  asaas: { apiKey: string; env: 'sandbox' | 'production'; webhookToken: string };
+  asaas: { apiKey: string; env: 'sandbox' | 'production'; webhookToken: string; webhookId?: string; webhookUrl?: string; checkedAt?: string };
   billing: { trialDays: number; graceDays: number; requireApproval: boolean };
   email: { resendKey: string; from: string };
   site: { legalName: string; document: string; address: string; email: string; whatsapp: string; gaId: string; pixelId: string };

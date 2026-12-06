@@ -23,12 +23,13 @@ const BILL: Record<string, [string, string]> = { EXEMPT: ['Isenta', 'bg-slate-10
 const num = (v: string) => (v.trim() ? Math.max(1, Number(v) || 1) : null);
 
 export default function PlataformaPage() {
+  const me = useMe();
   const [tab, setTab] = useState<'companies' | 'admins' | 'settings'>('companies');
   return (
     <PageShell>
       <PageHeader title="Plataforma" subtitle="Empresas clientes e administradores globais do ZapDesk" />
       <div className="mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-200/60 p-1">
-        {([['companies', 'Empresas', Building2], ['admins', 'Administradores', ShieldCheck], ['settings', 'Configurações', Settings2]] as const).map(([k, label, Icon]) => (
+        {(([['companies', 'Empresas', Building2], ['admins', 'Administradores', ShieldCheck], ['settings', 'Pagamentos e site', Settings2]] as const).filter(([k]) => k !== 'settings' || me.owner)).map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} className={cx('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', tab === k ? 'bg-surface text-emerald-700 shadow' : 'text-slate-600')}>
             <Icon size={15} /> {label}
           </button>

@@ -11,6 +11,8 @@ export type Me = {
   queueIds: string[];
   /** só para administradores globais */
   companies?: { id: string; name: string; active: boolean }[];
+  /** dono da plataforma (vê pagamentos) */
+  owner?: boolean;
   /** situação da assinatura da empresa */
   billing?: { status: string; blocked: boolean; warning: string | null; daysLeft: number | null };
 };

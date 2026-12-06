@@ -1,17 +1,18 @@
 'use client';
-import { Copy, Loader2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { useMe } from '@/components/session';
 import { Button, Card, Field, Input, Select, Toggle } from '@/components/ui';
 
 type S = {
-  asaas: { apiKey: string; env: 'sandbox' | 'production'; webhookToken: string };
+  asaas: { apiKey: string; env: 'sandbox' | 'production'; webhookToken: string; webhookId?: string; webhookUrl?: string; checkedAt?: string };
   billing: { trialDays: number; graceDays: number; requireApproval: boolean };
   email: { resendKey: string; from: string };
   site: { legalName: string; document: string; address: string; email: string; whatsapp: string; gaId: string; pixelId: string };
 };
 type Ben = { name: string; document: string; address: string };
+type Setup = { ok: boolean; env: string; beneficiary?: Ben; webhook?: 'criado' | 'atualizado'; error?: string };
 
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(30)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[b % 56]).join('');
 
@@ -24,19 +25,31 @@ export function PlatformSettingsTab() {
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [ben, setBen] = useState<Ben | null>(null);
   const [busy, setBusy] = useState('');
+  const [adv, setAdv] = useState(false);
 
   useEffect(() => { api<{ settings: S; webhookUrl: string }>('/api/platform').then((r) => { setS(r.settings); setWebhookUrl(r.webhookUrl); }); }, []);
   if (!s) return <div className="flex justify-center p-10 text-slate-400"><Loader2 className="animate-spin" /></div>;
 
   const up = <K extends keyof S>(k: K, v: Partial<S[K]>) => setS({ ...s, [k]: { ...s[k], ...v } });
-  async function save() {
+  async function save(reconfig = false) {
     try {
-      const r = await api<{ settings: S }>('/api/platform', { method: 'PUT', body: s });
+      const r = await api<{ settings: S; setup: Setup | null }>(`/api/platform${reconfig ? '?reconfigurar=1' : ''}`, { method: 'PUT', body: s });
       setS(r.settings);
+      if (r.setup) {
+        if (r.setup.beneficiary) setBen(r.setup.beneficiary);
+        setMsg((m) => ({ ...m, asaas: r.setup!.ok ? `✅ Conectado (${r.setup!.env === 'production' ? 'produção' : 'sandbox'}) — webhook ${r.setup!.webhook} automaticamente` : `❌ ${r.setup!.error}` }));
+        if (!r.setup.ok && !r.setup.beneficiary) return false;
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
       return true;
     } catch (e) { alert((e as Error).message); return false; }
+  }
+  async function connect(reconfig = false) {
+    setBusy('connect');
+    setMsg((m) => ({ ...m, asaas: '' }));
+    await save(reconfig);
+    setBusy('');
   }
   async function test(what: 'asaas' | 'email') {
     if (!(await save())) return;
@@ -64,31 +77,44 @@ export function PlatformSettingsTab() {
             <h3 className="font-semibold">Cobrança — Asaas</h3>
             <p className="text-xs text-slate-500">Assinaturas mensais com Pix, boleto e cartão. A empresa é liberada ou bloqueada sozinha conforme os pagamentos.</p>
           </div>
-          <Field label="Ambiente">
-            <Select value={s.asaas.env} onChange={(e) => up('asaas', { env: e.target.value as S['asaas']['env'] })}>
-              <option value="sandbox">Sandbox (testes, dinheiro de mentira)</option>
-              <option value="production">Produção (cobranças reais)</option>
-            </Select>
-          </Field>
-          <Field label="Chave de API" hint="Asaas → Integrações → Chave de API. Fica guardada com segurança; só os 4 últimos dígitos aparecem aqui.">
-            <Input value={s.asaas.apiKey} onChange={(e) => up('asaas', { apiKey: e.target.value })} placeholder="$aact_..." autoComplete="off" />
-          </Field>
-          <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-            <p className="font-semibold text-slate-700">Webhook (para a liberação automática)</p>
-            <p>Em Asaas → Integrações → Webhooks, crie um webhook com:</p>
-            <div className="flex items-center gap-2"><span className="w-16 shrink-0">URL</span><code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1">{webhookUrl}</code><CopyBtn text={webhookUrl} /></div>
-            <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0">Token</span>
-              <Input value={s.asaas.webhookToken} onChange={(e) => up('asaas', { webhookToken: e.target.value })} className="!py-1 font-mono text-xs" placeholder="clique em gerar" />
-              <button onClick={() => up('asaas', { webhookToken: randomToken() })} title="Gerar token" className="rounded p-1.5 hover:bg-slate-200"><RefreshCw size={14} /></button>
-              {!s.asaas.webhookToken.startsWith('••••') && s.asaas.webhookToken && <CopyBtn text={s.asaas.webhookToken} />}
+          {s.asaas.webhookId && s.asaas.apiKey ? (
+            <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <b>Asaas conectado — {s.asaas.env === 'production' ? 'produção (cobranças reais)' : 'sandbox (testes)'}</b>
+                <div className="text-xs">Webhook configurado automaticamente{s.asaas.checkedAt ? ` em ${new Date(s.asaas.checkedAt).toLocaleString('pt-BR')}` : ''}. Pagamentos liberam e atrasos bloqueiam sozinhos.</div>
+              </div>
             </div>
-            <p>Versão da API <b>v3</b>, eventos de <b>Cobranças</b>. Copie o token antes de salvar: depois ele fica oculto.</p>
-          </div>
+          ) : (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">É só colar a <b>chave de API</b> do Asaas e clicar em <b>Conectar</b>. O resto (ambiente, webhook, dados da empresa) é configurado sozinho.</p>
+          )}
+          <Field label="Chave de API" hint="Asaas → Integrações → Chave de API. Fica guardada com segurança; só os 4 últimos dígitos aparecem aqui.">
+            <Input value={s.asaas.apiKey} onChange={(e) => up('asaas', { apiKey: e.target.value })} placeholder="$aact_prod_..." autoComplete="off" />
+          </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => test('asaas')} disabled={!!busy}>{busy === 'asaas' && <Loader2 size={14} className="animate-spin" />} Testar conexão</Button>
+            <Button onClick={() => connect()} disabled={!!busy || !s.asaas.apiKey}>{busy === 'connect' && <Loader2 size={14} className="animate-spin" />} {s.asaas.webhookId ? 'Salvar' : 'Conectar'}</Button>
+            {s.asaas.webhookId && <Button variant="secondary" onClick={() => connect(true)} disabled={!!busy}><RefreshCw size={14} /> Reconfigurar webhook</Button>}
             <span className="text-sm">{msg.asaas}</span>
           </div>
+          <button onClick={() => setAdv(!adv)} className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"><ChevronDown size={14} className={adv ? 'rotate-180' : ''} /> Avançado (configuração manual)</button>
+          {adv && (
+            <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+              <Field label="Ambiente" hint="Detectado pela chave ($aact_prod_ = produção, $aact_hmlg_ = sandbox)">
+                <Select value={s.asaas.env} onChange={(e) => up('asaas', { env: e.target.value as S['asaas']['env'] })}>
+                  <option value="sandbox">Sandbox (testes)</option>
+                  <option value="production">Produção (cobranças reais)</option>
+                </Select>
+              </Field>
+              <p>Se o webhook automático falhar, crie em Asaas → Integrações → Webhooks (API v3, eventos de Cobranças):</p>
+              <div className="flex items-center gap-2"><span className="w-12 shrink-0">URL</span><code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1">{webhookUrl}</code><CopyBtn text={webhookUrl} /></div>
+              <div className="flex items-center gap-2">
+                <span className="w-12 shrink-0">Token</span>
+                <Input value={s.asaas.webhookToken} onChange={(e) => up('asaas', { webhookToken: e.target.value })} className="!py-1 font-mono text-xs" placeholder="clique em gerar" />
+                <button onClick={() => up('asaas', { webhookToken: randomToken() })} title="Gerar token" className="rounded p-1.5 hover:bg-slate-200"><RefreshCw size={14} /></button>
+                {!s.asaas.webhookToken.startsWith('••••') && s.asaas.webhookToken && <CopyBtn text={s.asaas.webhookToken} />}
+              </div>
+            </div>
+          )}
           {ben && (
             <div className="rounded-lg border p-3 text-sm">
               <div className="text-xs font-semibold uppercase text-slate-500">Os clientes vão ver como beneficiário</div>
@@ -147,7 +173,7 @@ export function PlatformSettingsTab() {
       </Card>
 
       <div className="sticky bottom-0 flex justify-end bg-gradient-to-t from-slate-100 py-3">
-        <Button onClick={save}>{saved ? 'Salvo ✓' : 'Salvar configurações'}</Button>
+        <Button onClick={() => save()}>{saved ? 'Salvo ✓' : 'Salvar configurações'}</Button>
       </div>
     </div>
   );
