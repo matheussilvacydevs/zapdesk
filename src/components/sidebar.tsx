@@ -51,7 +51,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { href: '/ia', label: 'Inteligência artificial', icon: Sparkles, show: isAdminRole(me.role) },
     { href: '/integracoes', label: 'Integração ERP', icon: Plug, show: isAdminRole(me.role) },
     { href: '/configuracoes', label: 'Configurações', icon: Settings, show: isAdminRole(me.role) },
-    { href: '/assinatura', label: 'Assinatura', icon: CreditCard, show: isAdminRole(me.role) && !!me.billing && me.billing.status !== 'EXEMPT' },
+    { href: '/assinatura', label: 'Assinatura', icon: CreditCard, show: isAdminRole(me.role) },
     { href: '/empresas', label: 'Plataforma', icon: Building2, show: me.role === 'SUPERADMIN' },
   ];
   async function logout() {

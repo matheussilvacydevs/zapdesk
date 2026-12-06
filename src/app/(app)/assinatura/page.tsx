@@ -99,6 +99,12 @@ export default function AssinaturaPage() {
               </div>
               <span className={cx('rounded-full px-2.5 py-1 text-xs font-semibold', badge)}>{label}</span>
             </div>
+            {d.state.status === 'EXEMPT' && (
+              <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                Esta empresa está <b>isenta de cobrança</b> (definido pelo administrador da plataforma) e não será bloqueada.
+                {d.configured && ' Se quiser, você pode assinar um plano abaixo mesmo assim.'}
+              </p>
+            )}
             {d.state.warning && <p className={cx('mt-4 rounded-lg p-3 text-sm', d.state.blocked ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800')}>{d.state.warning}</p>}
           </Card>
 
