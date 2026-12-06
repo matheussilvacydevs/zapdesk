@@ -108,6 +108,24 @@ bash deploy/ptero/setup-worker.sh     # pede DATABASE_URL, JWT_SECRET, WORKER_SE
 - Binário do cloudflared: `CLOUDFLARED_BIN` (padrão `/home/container/bin/cloudflared`).
   Para URL fixa, use um túnel nomeado e defina `PUBLIC_URL=https://...` + `TUNNEL=off` no `worker.env`.
 
+## Domínio próprio
+
+1. Compre o domínio (ex.: Registro.br para `.com.br`).
+2. Na Vercel: projeto → **Settings › Domains** → *Add* → digite `painel.seudominio.com.br` (ou o domínio raiz).
+3. No painel do domínio, crie o registro DNS que a Vercel mostrar:
+   - subdomínio (`painel`): **CNAME** → `cname.vercel-dns.com`
+   - domínio raiz: **A** → `76.76.21.21`
+4. Espere o “Valid Configuration” (o HTTPS é automático).
+5. (Opcional) Defina `APP_URL=https://painel.seudominio.com.br` nas variáveis da Vercel e no `~/zapdesk-data/worker.env` — usado nos links de compartilhamento. O worker já aceita qualquer endereço do painel.
+
+Para o worker ter endereço fixo (em vez do `trycloudflare.com` que muda), crie um túnel nomeado no Cloudflare apontando `worker.seudominio.com.br` para `http://localhost:4000` e coloque `PUBLIC_URL=https://worker.seudominio.com.br` e `TUNNEL=off` no `worker.env`.
+
+## Marca
+
+- Símbolo e logo: `src/components/brand.tsx` (acompanham a paleta escolhida).
+- Ícones: `src/app/icon.svg`, `src/app/apple-icon.png`, `public/icon-*.png`; imagem de compartilhamento: `src/app/opengraph-image.png`.
+- O painel pode ser instalado como app (“Adicionar à tela inicial” / “Instalar app”).
+
 ## Deploy em servidor único (Railway/VPS sem Vercel)
 
 Use o mesmo `Dockerfile` sem `APP_MODE`: `server.ts` sobe painel + WhatsApp + tempo real juntos. Defina `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `SEED_PASSWORD`, `STORAGE_DIR=/data`, `COOKIE_SECURE=true` e um volume em `/data`.

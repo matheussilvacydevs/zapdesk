@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessageCircle, MessagesSquare, Plug, Settings, Sparkles, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
+import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessagesSquare, Plug, Settings, Sparkles, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, initials } from '@/lib/client';
 import { AppearanceButton } from './appearance';
+import { Logo, LogoMark } from './brand';
 import { cx } from './ui';
 import { isAdminRole, isManagerRole, useMe } from './session';
 
@@ -18,8 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-dvh flex-col overflow-hidden md:flex-row">
       <header className="flex items-center gap-3 bg-zinc-900 px-3 py-2 text-white md:hidden">
         <button onClick={() => setOpen(true)} className="rounded p-1.5 hover:bg-zinc-800" aria-label="Abrir menu"><Menu size={22} /></button>
-        <MessageCircle size={20} className="text-emerald-400" />
-        <span className="font-semibold">ZapDesk</span>
+        <Logo size={26} tone="light" />
         <span className="ml-auto truncate text-xs text-zinc-400">{me.company?.name}</span>
       </header>
       {open && <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={() => setOpen(false)} />}
@@ -55,9 +55,9 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-zinc-900 text-zinc-300">
       <div className="flex items-center gap-2 px-4 py-4">
-        <div className="rounded-lg bg-emerald-500 p-1.5 text-white"><MessageCircle size={20} /></div>
+        <LogoMark size={34} className="shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-white">ZapDesk</div>
+          <div className="text-[17px] font-extrabold tracking-tight text-white">Zap<span className="text-emerald-400">Desk</span></div>
           <div className="truncate text-xs text-zinc-400">{me.company?.name}</div>
         </div>
         {onClose && <button onClick={onClose} className="rounded p-1 hover:bg-zinc-800 md:hidden" aria-label="Fechar menu"><X size={18} /></button>}
