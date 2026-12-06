@@ -5,6 +5,7 @@ import { api } from '@/lib/client';
 import { formatDoc, formatPhone } from '@/lib/utils';
 import { Button, Field, Input, Textarea, cx } from '../ui';
 import { Avatar } from './ticket-list';
+import { ContactCards } from '../kanban/contact-cards';
 import type { Tag, Ticket } from './types';
 
 export function ContactPanel({ ticket, tags, onClose }: { ticket: Ticket; tags: Tag[]; onClose: () => void }) {
@@ -70,6 +71,7 @@ export function ContactPanel({ ticket, tags, onClose }: { ticket: Ticket; tags: 
         </Field>
         <Field label="Observações"><Textarea rows={4} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
         <Button className="w-full" onClick={save} disabled={saving}>{saved ? 'Salvo ✓' : saving ? 'Salvando...' : 'Salvar'}</Button>
+        <ContactCards contact={c} />
         <div className="space-y-1 border-t pt-3 text-xs text-slate-500">
           <div>Conexão: {ticket.connection.name}</div>
           <div>Aberto em: {new Date(ticket.createdAt).toLocaleString('pt-BR')}</div>

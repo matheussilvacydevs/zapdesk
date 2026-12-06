@@ -46,6 +46,18 @@ export default function AtendimentosPage() {
     api<{ config: { enabled: boolean; assistEnabled: boolean } | null }>('/api/ai').then((r) => setAiEnabled(!!r.config?.enabled && r.config.assistEnabled !== false)).catch(() => {});
   }, []);
 
+  // abrir um atendimento direto pelo link (?ticket=), vindo do Kanban
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('ticket');
+    if (!id) return;
+    window.history.replaceState(null, '', '/atendimentos');
+    api<Ticket>(`/api/tickets/${id}`).then((t) => {
+      setTab(t.status === 'CLOSED' ? 'closed' : t.status === 'PENDING' ? 'pending' : t.status === 'BOT' ? 'bot' : t.userId === me.id ? 'open' : 'all');
+      select(t);
+    }).catch((e) => alert((e as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (tab === 'closed') api<Ticket[]>(`/api/tickets?tab=closed&search=${encodeURIComponent(search)}`).then(setClosed);
   }, [tab, search]);

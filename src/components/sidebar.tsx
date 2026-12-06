@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessagesSquare, Plug, Settings, Sparkles, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
+import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessagesSquare, Plug, Settings, Sparkles, SquareKanban, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, initials } from '@/lib/client';
 import { AppearanceButton } from './appearance';
@@ -37,6 +37,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   const items = [
     { href: '/atendimentos', label: 'Atendimentos', icon: MessagesSquare, show: true },
     { href: '/dashboard', label: 'Painel', icon: LayoutDashboard, show: isManagerRole(me.role) },
+    { href: '/kanban', label: 'Kanban', icon: SquareKanban, show: true },
     { href: '/contatos', label: 'Contatos', icon: UsersRound, show: true },
     { href: '/respostas-rapidas', label: 'Respostas rápidas', icon: Zap, show: true },
     { href: '/conexoes', label: 'Conexões', icon: Cable, show: isAdminRole(me.role) },

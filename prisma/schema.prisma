@@ -83,6 +83,8 @@ model Company {
   erp          ErpIntegration?
   ai           AiConfig?
   stickers     Sticker[]
+  boards       Board[]
+  cards        Card[]
 }
 
 model User {
@@ -103,6 +105,7 @@ model User {
   queues   UserQueue[]
   tickets  Ticket[]
   messages Message[]
+  cards    Card[]
 }
 
 model Queue {
@@ -166,6 +169,7 @@ model Contact {
   tickets  Ticket[]
   messages Message[]
   tags     ContactTag[]
+  cards    Card[]
 
   @@unique([companyId, jid])
   @@index([companyId, number])
@@ -318,4 +322,55 @@ model SystemSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// Quadro Kanban (funil de vendas, processos etc.)
+model Board {
+  id        String        @id @default(cuid())
+  companyId String
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int           @default(0)
+  createdAt DateTime      @default(now())
+  columns   BoardColumn[]
+  cards     Card[]
+
+  @@index([companyId])
+}
+
+model BoardColumn {
+  id       String @id @default(cuid())
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name     String
+  color    String @default("#64748b")
+  position Int    @default(0)
+  cards    Card[]
+
+  @@index([boardId])
+}
+
+model Card {
+  id         String      @id @default(cuid())
+  companyId  String
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  boardId    String
+  board      Board       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  columnId   String
+  column     BoardColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  contactId  String?
+  contact    Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  assigneeId String?
+  assignee   User?       @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  title      String
+  /// valor em reais
+  value      Float       @default(0)
+  dueDate    DateTime?
+  notes      String      @default("")
+  position   Float       @default(0)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([boardId, columnId])
+  @@index([contactId])
 }
