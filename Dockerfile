@@ -11,4 +11,4 @@ ENV APP_MODE=$APP_MODE
 RUN if [ "$APP_MODE" != "worker" ]; then npx next build; fi
 ENV NODE_ENV=production STORAGE_DIR=/data
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma db push --skip-generate && npx tsx prisma/seed.ts && if [ \"$APP_MODE\" = worker ]; then npx tsx worker.ts; else npx tsx server.ts; fi"]
+CMD ["sh", "-c", "node scripts/db-env.cjs npx prisma db push --skip-generate && npx tsx prisma/seed.ts && if [ \"$APP_MODE\" = worker ]; then npx tsx worker.ts; else npx tsx server.ts; fi"]

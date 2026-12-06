@@ -1,7 +1,10 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { createRequire } from 'node:module';
 import { PrismaClient, type Prisma } from '@prisma/client';
+
+createRequire(import.meta.url)('../scripts/db-env.cjs').normalizeDbEnv();
 
 const prisma = new PrismaClient();
 
