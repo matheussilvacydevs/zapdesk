@@ -9,10 +9,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!s) redirect('/login');
   const user = await prisma.user.findUnique({
     where: { id: s.userId },
-    select: { id: true, name: true, email: true, role: true, companyId: true, active: true, company: { select: { name: true } }, queues: { select: { queueId: true } } },
+    select: { id: true, name: true, email: true, role: true, queues: { select: { queueId: true } } },
   });
-  if (!user || !user.active) redirect('/login');
-  const me: Me = { ...user, companyId: user.companyId!, queueIds: user.queues.map((q) => q.queueId) };
+  if (!user) redirect('/login');
+  const company = await prisma.company.findUnique({ where: { id: s.companyId }, select: { id: true, name: true } });
+  const global = user.role === 'SUPERADMIN';
+  const me: Me = {
+    ...user,
+    companyId: s.companyId,
+    company,
+    queueIds: user.queues.map((q) => q.queueId),
+    // administrador global troca de empresa pelo menu
+    companies: global ? await prisma.company.findMany({ select: { id: true, name: true, active: true }, orderBy: { name: 'asc' } }) : undefined,
+  };
   return (
     <SessionProvider me={me}>
       <AppShell>{children}</AppShell>

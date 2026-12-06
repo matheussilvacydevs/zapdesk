@@ -4,7 +4,11 @@ import { jwtSecret } from './env';
 
 export const COOKIE = 'zd_token';
 
-export type Session = { userId: string; companyId: string; role: Role; name: string };
+/**
+ * companyId = empresa que está sendo vista agora. Para o administrador global ela muda
+ * quando ele "entra" em outra empresa. sv = versão da sessão (ver User.sessionVersion).
+ */
+export type Session = { userId: string; companyId: string; role: Role; name: string; sv?: number };
 
 export async function signSession(s: Session) {
   return new SignJWT(s as unknown as Record<string, unknown>)

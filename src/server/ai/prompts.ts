@@ -8,6 +8,15 @@ export const WANTS_HUMAN = /\b(atendente|humano|pessoa|operador|falar com (algu[
 /** A IA disse que vai transferir/verificar com a equipe → transfere de verdade. */
 const SAYS_HANDOFF = /(transferir|encaminhar|passar|verificar)[^.!?\n]{0,40}\b(atendente|equipe|especialista)/i;
 
+function plainBullets(text: string) {
+  return text
+    .split('\n')
+    .map((l) => l.replace(/[*_]{1,2}/g, '').replace(/^\s*(?:[-•]|\d+[.)])\s+/, '• ').trimEnd())
+    .filter((l, i, a) => l.trim() || (a[i - 1] ?? '').trim())
+    .join('\n')
+    .trim();
+}
+
 function tidy(text: string) {
   return text
     .replace(/\*\*([^*\n]+)\*\*/g, '*$1*') // markdown → negrito do WhatsApp
@@ -107,5 +116,7 @@ export async function aiAssist(companyId: string, contactId: string, action: Ass
           ].join('\n');
   }
   const r = await askAi(cfg, prompt, 50000, { rejectRefusals: true });
-  return { text: tidy(r.text), model: r.model };
+  const text = tidy(r.text);
+  // o resumo vira nota interna: tópicos limpos, sem marcações soltas
+  return { text: action === 'summarize' ? plainBullets(text) : text, model: r.model };
 }

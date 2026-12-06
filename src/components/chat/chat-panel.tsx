@@ -240,7 +240,7 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
                 <div className="my-2 flex justify-center">
                   <div className="max-w-[90%] rounded-lg border border-amber-200 sm:max-w-[80%] bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
                     <Lock size={11} className="mr-1 inline" />
-                    {m.user && <strong>{m.user.name}: </strong>}{m.body}
+                    {m.user && <strong>{m.user.name}: </strong>}<span className="whitespace-pre-wrap">{formatBody(m.body)}</span>
                     <span className="ml-2 text-[10px] text-amber-600">{new Date(m.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export function ChatPanel({ me, ticket, messages, quickReplies, onSend, onAction
               <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700"><Sparkles size={13} /> Resumo da conversa</div>
               <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-slate-700 scroll-thin">{summary}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button onClick={async () => { await onSend(`Resumo (IA):\n${summary}`, { internal: true }).catch(() => {}); setSummary(null); }} className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-violet-700"><NotebookPen size={13} /> Salvar como nota interna</button>
+                <button onClick={async () => { await onSend(`*Resumo (IA)*\n${summary}`, { internal: true }).catch(() => {}); setSummary(null); }} className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-violet-700"><NotebookPen size={13} /> Salvar como nota interna</button>
                 <button onClick={() => setSummary(null)} className="rounded-lg px-2.5 py-1 text-xs text-slate-600 hover:bg-violet-100">Fechar</button>
               </div>
             </div>

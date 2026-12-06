@@ -1,5 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as IOServer } from 'socket.io';
+import { validateSession } from '@/lib/session-check';
 import { COOKIE, parseCookie, verifyToken } from '@/lib/token';
 import { prisma } from '@/lib/prisma';
 import { registry } from './registry';
@@ -14,7 +15,8 @@ export function attachRealtime(server: HttpServer, corsOrigin?: string[]) {
 
   io.use(async (socket, next) => {
     const token = (socket.handshake.auth?.token as string | undefined) ?? parseCookie(socket.handshake.headers.cookie, COOKIE);
-    const s = await verifyToken(token);
+    // confere também no banco (usuário ativo, senha não trocada, empresa ativa)
+    const s = await validateSession(await verifyToken(token), { allowSocket: true });
     if (!s) return next(new Error('unauthorized'));
     socket.data.session = s;
     next();

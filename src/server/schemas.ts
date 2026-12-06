@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const userSelect = { id: true, name: true, email: true, role: true, active: true, online: true, queues: { select: { queueId: true } } } as const;
+export const userSelect = { id: true, name: true, email: true, role: true, active: true, online: true, lastLoginAt: true, queues: { select: { queueId: true } } } as const;
 
 export const NodeBody = z.object({
   parentId: z.string().nullable().optional(),

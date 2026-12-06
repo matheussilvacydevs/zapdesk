@@ -7,7 +7,7 @@ import { api, initials } from '@/lib/client';
 import { AppearanceButton } from './appearance';
 import { Logo, LogoMark } from './brand';
 import { cx } from './ui';
-import { isAdminRole, isManagerRole, useMe } from './session';
+import { ROLE_LABEL, isAdminRole, isManagerRole, useMe } from './session';
 
 /** Menu lateral fixo no computador; no celular vira gaveta aberta pelo botão ☰. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -46,7 +46,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { href: '/ia', label: 'Inteligência artificial', icon: Sparkles, show: isAdminRole(me.role) },
     { href: '/integracoes', label: 'Integração ERP', icon: Plug, show: isAdminRole(me.role) },
     { href: '/configuracoes', label: 'Configurações', icon: Settings, show: isAdminRole(me.role) },
-    { href: '/empresas', label: 'Empresas', icon: Building2, show: me.role === 'SUPERADMIN' },
+    { href: '/empresas', label: 'Plataforma', icon: Building2, show: me.role === 'SUPERADMIN' },
   ];
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
@@ -58,10 +58,11 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
         <LogoMark size={34} className="shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-extrabold tracking-tight text-white">Zap<span className="text-emerald-400">Desk</span></div>
-          <div className="truncate text-xs text-zinc-400">{me.company?.name}</div>
+          {!me.companies && <div className="truncate text-xs text-zinc-400">{me.company?.name}</div>}
         </div>
         {onClose && <button onClick={onClose} className="rounded p-1 hover:bg-zinc-800 md:hidden" aria-label="Fechar menu"><X size={18} /></button>}
       </div>
+      {me.companies && <CompanySwitcher />}
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 scroll-thin">
         {items.filter((i) => i.show).map((i) => (
           <Link
@@ -77,11 +78,41 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-white">{initials(me.name)}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-white">{me.name}</div>
-          <div className="text-[11px] text-zinc-400">{{ SUPERADMIN: 'Super admin', ADMIN: 'Administrador', SUPERVISOR: 'Supervisor', AGENT: 'Atendente' }[me.role]}</div>
+          <div className="text-[11px] text-zinc-400">{ROLE_LABEL[me.role]}</div>
         </div>
         <AppearanceButton />
         <button onClick={logout} title="Sair" className="rounded p-1.5 hover:bg-zinc-800"><LogOut size={16} /></button>
       </div>
     </aside>
+  );
+}
+
+/** Administrador global: escolhe em qual empresa está trabalhando. */
+function CompanySwitcher() {
+  const me = useMe();
+  const [busy, setBusy] = useState(false);
+  async function enter(id: string) {
+    if (id === me.companyId) return;
+    setBusy(true);
+    try {
+      await api(`/api/companies/${id}/enter`, { method: 'POST' });
+      window.location.href = '/atendimentos';
+    } catch (e) {
+      alert((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mx-3 mb-3">
+      <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Empresa</label>
+      <select
+        value={me.companyId}
+        disabled={busy}
+        onChange={(e) => enter(e.target.value)}
+        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-sm text-white outline-none focus:border-emerald-500"
+      >
+        {me.companies!.map((c) => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' (suspensa)'}</option>)}
+      </select>
+    </div>
   );
 }

@@ -1,59 +1,224 @@
 'use client';
-import { Plus } from 'lucide-react';
+import { Building2, KeyRound, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { PageShell } from '@/components/page';
-import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Toggle } from '@/components/ui';
+import { useMe } from '@/components/session';
+import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Textarea, Toggle, cx } from '@/components/ui';
 
-type Company = { id: string; name: string; document: string | null; active: boolean; createdAt: string; _count: { users: number; connections: number; tickets: number } };
+type Company = {
+  id: string; name: string; document: string | null; active: boolean; createdAt: string;
+  maxUsers: number | null; maxConnections: number | null; notes: string;
+  _count: { users: number; connections: number; tickets: number };
+};
+type Admin = { id: string; name: string; email: string; active: boolean; lastLoginAt: string | null; createdAt: string };
 
-export default function EmpresasPage() {
+const when = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca');
+const num = (v: string) => (v.trim() ? Math.max(1, Number(v) || 1) : null);
+
+export default function PlataformaPage() {
+  const [tab, setTab] = useState<'companies' | 'admins'>('companies');
+  return (
+    <PageShell>
+      <PageHeader title="Plataforma" subtitle="Empresas clientes e administradores globais do ZapDesk" />
+      <div className="mb-5 inline-flex gap-1 rounded-lg bg-slate-200/60 p-1">
+        {([['companies', 'Empresas', Building2], ['admins', 'Administradores globais', ShieldCheck]] as const).map(([k, label, Icon]) => (
+          <button key={k} onClick={() => setTab(k)} className={cx('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', tab === k ? 'bg-surface text-emerald-700 shadow' : 'text-slate-600')}>
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'companies' ? <Companies /> : <Admins />}
+    </PageShell>
+  );
+}
+
+/* ---------------- Empresas ---------------- */
+
+function Companies() {
+  const me = useMe();
   const [list, setList] = useState<Company[]>([]);
-  const [form, setForm] = useState<Record<string, string> | null>(null);
+  const [create, setCreate] = useState<Record<string, string> | null>(null);
+  const [edit, setEdit] = useState<(Omit<Company, 'maxUsers' | 'maxConnections'> & { maxUsers: string; maxConnections: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = () => api<Company[]>('/api/companies').then(setList);
   useEffect(() => { load(); }, []);
 
-  async function create() {
+  async function submitCreate() {
+    if (!create) return;
     setError(null);
     try {
-      await api('/api/companies', { body: form });
+      await api('/api/companies', { body: { ...create, maxUsers: num(create.maxUsers), maxConnections: num(create.maxConnections) } });
+      setCreate(null);
+      load();
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function submitEdit() {
+    if (!edit) return;
+    setError(null);
+    try {
+      await api(`/api/companies/${edit.id}`, { method: 'PATCH', body: { name: edit.name, document: edit.document ?? '', active: edit.active, notes: edit.notes, maxUsers: num(edit.maxUsers), maxConnections: num(edit.maxConnections) } });
+      setEdit(null);
+      load();
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function enter(c: Company) {
+    try {
+      await api(`/api/companies/${c.id}/enter`, { method: 'POST' });
+      window.location.href = '/atendimentos';
+    } catch (e) { alert((e as Error).message); }
+  }
+  async function remove(c: Company) {
+    const typed = prompt(`Isso apaga a empresa e TODOS os dados dela (atendimentos, contatos, usuários).\n\nDigite o nome exato para confirmar:\n${c.name}`);
+    if (typed === null) return;
+    try {
+      await api(`/api/companies/${c.id}`, { method: 'DELETE', body: { confirm: typed } });
+      load();
+    } catch (e) { alert((e as Error).message); }
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex justify-end">
+        <Button onClick={() => { setError(null); setCreate({ name: '', document: '', adminName: '', adminEmail: '', adminPassword: '', maxUsers: '', maxConnections: '' }); }}><Plus size={16} /> Nova empresa</Button>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {list.map((c) => (
+          <Card key={c.id} className={cx('p-4', !c.active && 'opacity-70')}>
+            <div className="mb-3 flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 font-bold text-emerald-700">{c.name.slice(0, 1).toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{c.name}</div>
+                <div className="text-xs text-slate-500">{c.document || 'sem CNPJ'} · desde {new Date(c.createdAt).toLocaleDateString('pt-BR')}</div>
+              </div>
+              <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', c.active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-50 text-red-700')}>{c.active ? 'Ativa' : 'Suspensa'}</span>
+            </div>
+            <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
+              <Stat label="Usuários" value={c._count.users} max={c.maxUsers} />
+              <Stat label="Conexões" value={c._count.connections} max={c.maxConnections} />
+              <Stat label="Atendimentos" value={c._count.tickets} />
+            </div>
+            {c.notes && <p className="mb-3 line-clamp-2 rounded bg-slate-50 p-2 text-xs text-slate-600">{c.notes}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => enter(c)} disabled={c.id === me.companyId}><LogIn size={14} /> {c.id === me.companyId ? 'Você está aqui' : 'Acessar'}</Button>
+              <Button size="sm" variant="secondary" onClick={() => { setError(null); setEdit({ ...c, maxUsers: c.maxUsers ? String(c.maxUsers) : '', maxConnections: c.maxConnections ? String(c.maxConnections) : '' }); }}><Pencil size={14} /> Editar</Button>
+              <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => remove(c)} title="Excluir"><Trash2 size={14} /></Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Modal open={!!create} onClose={() => setCreate(null)} title="Nova empresa">
+        {create && (
+          <div className="space-y-3">
+            <Field label="Nome da empresa / provedor"><Input value={create.name} onChange={(e) => setCreate({ ...create, name: e.target.value })} /></Field>
+            <Field label="CNPJ (opcional)"><Input value={create.document} onChange={(e) => setCreate({ ...create, document: e.target.value })} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Máx. usuários" hint="vazio = ilimitado"><Input type="number" min={1} value={create.maxUsers} onChange={(e) => setCreate({ ...create, maxUsers: e.target.value })} /></Field>
+              <Field label="Máx. conexões" hint="vazio = ilimitado"><Input type="number" min={1} value={create.maxConnections} onChange={(e) => setCreate({ ...create, maxConnections: e.target.value })} /></Field>
+            </div>
+            <p className="pt-2 text-xs font-semibold uppercase text-slate-500">Primeiro administrador da empresa</p>
+            <Field label="Nome"><Input value={create.adminName} onChange={(e) => setCreate({ ...create, adminName: e.target.value })} /></Field>
+            <Field label="E-mail"><Input type="email" value={create.adminEmail} onChange={(e) => setCreate({ ...create, adminEmail: e.target.value })} /></Field>
+            <Field label="Senha" hint="mínimo 8 caracteres"><Input type="password" value={create.adminPassword} onChange={(e) => setCreate({ ...create, adminPassword: e.target.value })} autoComplete="new-password" /></Field>
+            <ErrorText error={error} />
+            <Button className="w-full" onClick={submitCreate}>Criar empresa</Button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Editar empresa">
+        {edit && (
+          <div className="space-y-3">
+            <Field label="Nome"><Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label="CNPJ"><Input value={edit.document ?? ''} onChange={(e) => setEdit({ ...edit, document: e.target.value })} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Máx. usuários" hint="vazio = ilimitado"><Input type="number" min={1} value={edit.maxUsers} onChange={(e) => setEdit({ ...edit, maxUsers: e.target.value })} /></Field>
+              <Field label="Máx. conexões" hint="vazio = ilimitado"><Input type="number" min={1} value={edit.maxConnections} onChange={(e) => setEdit({ ...edit, maxConnections: e.target.value })} /></Field>
+            </div>
+            <Field label="Anotações internas" hint="Só os administradores globais veem (plano, contato, cobrança...)"><Textarea rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
+            <Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label={edit.active ? 'Empresa ativa' : 'Empresa suspensa (ninguém dela consegue entrar)'} />
+            <ErrorText error={error} />
+            <Button className="w-full" onClick={submitEdit}>Salvar</Button>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function Stat({ label, value, max }: { label: string; value: number; max?: number | null }) {
+  const full = !!max && value >= max;
+  return (
+    <div className="rounded-lg bg-slate-50 py-2">
+      <div className={cx('text-base font-bold', full ? 'text-red-600' : 'text-slate-800')}>{value}{max ? <span className="text-xs font-normal text-slate-400">/{max}</span> : null}</div>
+      <div className="text-[11px] text-slate-500">{label}</div>
+    </div>
+  );
+}
+
+/* ---------------- Administradores globais ---------------- */
+
+function Admins() {
+  const me = useMe();
+  const [list, setList] = useState<Admin[]>([]);
+  const [form, setForm] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => api<Admin[]>('/api/admins').then(setList);
+  useEffect(() => { load(); }, []);
+
+  async function create() {
+    if (!form) return;
+    setError(null);
+    try {
+      await api('/api/admins', { body: form });
       setForm(null);
       load();
     } catch (e) { setError((e as Error).message); }
   }
+  async function patch(a: Admin, body: Record<string, unknown>) {
+    try {
+      await api(`/api/admins/${a.id}`, { method: 'PATCH', body });
+      if (a.id === me.id && body.password) return (window.location.href = '/login');
+      load();
+    } catch (e) { alert((e as Error).message); }
+  }
 
   return (
-    <PageShell>
-      <PageHeader title="Empresas" subtitle="Provedores clientes da plataforma (multiempresa)" actions={<Button onClick={() => { setError(null); setForm({ name: '', document: '', adminName: '', adminEmail: '', adminPassword: '' }); }}><Plus size={16} /> Nova empresa</Button>} />
-      <Card>
-        <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-          <thead className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Empresa</th><th>Usuários</th><th>Conexões</th><th>Atendimentos</th><th>Ativa</th></tr></thead>
-          <tbody>
-            {list.map((c) => (
-              <tr key={c.id} className="border-b last:border-0">
-                <td className="px-5 py-3"><div className="font-medium">{c.name}</div><div className="text-xs text-slate-500">{c.document}</div></td>
-                <td>{c._count.users}</td><td>{c._count.connections}</td><td>{c._count.tickets}</td>
-                <td><Toggle checked={c.active} onChange={async (v) => { await api(`/api/companies/${c.id}`, { method: 'PATCH', body: { active: v } }); load(); }} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+    <>
+      <Card className="mb-4 p-4 text-sm text-slate-600">
+        Administradores globais são os donos da plataforma: veem todas as empresas, criam e suspendem clientes e entram em qualquer empresa para dar suporte.
+        Mantenha <b>poucos</b> (o recomendado é 2) e com senhas fortes.
       </Card>
-      <Modal open={!!form} onClose={() => setForm(null)} title="Nova empresa">
+      <div className="mb-3 flex justify-end">
+        <Button onClick={() => { setError(null); setForm({ name: '', email: '', password: '' }); }}><Plus size={16} /> Novo administrador global</Button>
+      </div>
+      <Card>
+        <div className="divide-y">
+          {list.map((a) => (
+            <div key={a.id} className={cx('flex flex-wrap items-center gap-3 p-4', !a.active && 'opacity-60')}>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><ShieldCheck size={17} /></div>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{a.name}{a.id === me.id && <span className="ml-2 rounded bg-slate-100 px-1.5 text-[11px] text-slate-500">você</span>}</div>
+                <div className="truncate text-xs text-slate-500">{a.email} · último acesso: {when(a.lastLoginAt)}</div>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => { const p = prompt('Nova senha (mínimo 10 caracteres):'); if (p) patch(a, { password: p }); }}><KeyRound size={14} /> Trocar senha</Button>
+              {a.id !== me.id && <Toggle checked={a.active} onChange={(v) => patch(a, { active: v })} label={a.active ? 'Ativo' : 'Inativo'} />}
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Modal open={!!form} onClose={() => setForm(null)} title="Novo administrador global">
         {form && (
           <div className="space-y-3">
-            <Field label="Nome do provedor"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="CNPJ"><Input value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} /></Field>
-            <p className="pt-2 text-xs font-semibold uppercase text-slate-500">Administrador da empresa</p>
-            <Field label="Nome"><Input value={form.adminName} onChange={(e) => setForm({ ...form, adminName: e.target.value })} /></Field>
-            <Field label="E-mail"><Input type="email" value={form.adminEmail} onChange={(e) => setForm({ ...form, adminEmail: e.target.value })} /></Field>
-            <Field label="Senha"><Input type="password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })} /></Field>
+            <Field label="Nome"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="E-mail"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="Senha" hint="mínimo 10 caracteres"><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" /></Field>
             <ErrorText error={error} />
-            <Button className="w-full" onClick={create}>Criar empresa</Button>
+            <Button className="w-full" onClick={create}>Criar administrador global</Button>
           </div>
         )}
       </Modal>
-    </PageShell>
+    </>
   );
 }

@@ -5,7 +5,9 @@ import { companySettings } from '@/server/services/hours';
 
 export const GET = route(async (_req, s) => {
   const c = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId } });
-  return { name: c.name, settings: companySettings(c) };
+  const activeUsers = await prisma.user.count({ where: { companyId: s.companyId, active: true, role: { not: 'SUPERADMIN' } } });
+  const connections = await prisma.connection.count({ where: { companyId: s.companyId } });
+  return { name: c.name, settings: companySettings(c), plan: { maxUsers: c.maxUsers, maxConnections: c.maxConnections, activeUsers, connections } };
 });
 
 export const PUT = route(async (req, s) => {

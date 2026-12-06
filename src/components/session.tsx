@@ -7,8 +7,10 @@ export type Me = {
   email: string;
   role: 'SUPERADMIN' | 'ADMIN' | 'SUPERVISOR' | 'AGENT';
   companyId: string;
-  company: { name: string } | null;
+  company: { id?: string; name: string } | null;
   queueIds: string[];
+  /** só para administradores globais */
+  companies?: { id: string; name: string; active: boolean }[];
 };
 
 const Ctx = createContext<Me | null>(null);
@@ -20,3 +22,6 @@ export function useMe() {
 }
 export const isManagerRole = (r: Me['role']) => r !== 'AGENT';
 export const isAdminRole = (r: Me['role']) => r === 'ADMIN' || r === 'SUPERADMIN';
+export const isGlobalRole = (r: Me['role']) => r === 'SUPERADMIN';
+
+export const ROLE_LABEL: Record<Me['role'], string> = { SUPERADMIN: 'Administrador global', ADMIN: 'Administrador', SUPERVISOR: 'Supervisor', AGENT: 'Atendente' };
