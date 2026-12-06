@@ -1,3 +1,4 @@
+import { ALL_PLANS } from '@/lib/plans';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { HttpError, route } from '@/lib/api';
@@ -13,6 +14,7 @@ export const PATCH = route<{ id: string }>(async (req, s, { id }) => {
     maxUsers: limit.optional(),
     maxConnections: limit.optional(),
     notes: z.string().max(4000).optional(),
+    plan: z.enum(ALL_PLANS.map((p) => p.id) as [string, ...string[]]).nullable().optional(),
     billingStatus: z.enum(['EXEMPT', 'TRIAL', 'ACTIVE', 'OVERDUE', 'CANCELED']).optional(),
     trialEndsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     paidUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),

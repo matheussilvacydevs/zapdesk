@@ -2,7 +2,7 @@
 import { Building2, Check, CreditCard, ExternalLink, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
-import { PLANS, brl } from '@/lib/plans';
+import { PLANS, TEST_PLAN, brl, planById } from '@/lib/plans';
 import { PageShell } from '@/components/page';
 import { Button, Card, ErrorText, Field, Input, PageHeader, cx } from '@/components/ui';
 
@@ -41,8 +41,9 @@ export default function AssinaturaPage() {
   useEffect(() => { load(); }, [load]);
   if (!d) return <PageShell><PageHeader title="Assinatura" /><div className="flex justify-center p-10 text-slate-400"><Loader2 className="animate-spin" /></div></PageShell>;
 
-  const current = PLANS.find((p) => p.id === d.company.plan);
-  const chosen = PLANS.find((p) => p.id === plan)!;
+  const current = planById(d.company.plan);
+  const chosen = planById(plan) ?? PLANS[1];
+  const plans = d.company.plan === TEST_PLAN.id ? [...PLANS, TEST_PLAN] : PLANS;
   const open = d.payments.filter((p) => p.status === 'PENDING' || p.status === 'OVERDUE').sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const changing = d.company.hasSubscription && plan !== d.company.plan;
   const upToDate = d.state.status === 'ACTIVE' && d.company.hasSubscription && !open;
@@ -111,7 +112,7 @@ export default function AssinaturaPage() {
           <div>
             <h3 className="mb-3 font-semibold text-slate-800">{d.company.hasSubscription ? 'Trocar de plano' : 'Escolha o plano'}</h3>
             <div className="grid gap-3 sm:grid-cols-3">
-              {PLANS.map((p) => (
+              {plans.map((p) => (
                 <button key={p.id} onClick={() => setPlan(p.id)} className={cx('relative rounded-xl border bg-surface p-4 text-left transition', plan === p.id ? 'border-emerald-500 ring-4 ring-emerald-500/15' : 'hover:border-slate-400')}>
                   {p.id === d.company.plan && <span className="absolute -top-2 right-3 rounded-full bg-slate-700 px-2 text-[10px] font-semibold text-white">atual</span>}
                   <div className="font-bold text-slate-900">{p.name}</div>

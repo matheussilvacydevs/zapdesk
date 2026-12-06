@@ -41,5 +41,8 @@ export const PLANS: Plan[] = [
   },
 ];
 
-export const planById = (id?: string | null) => PLANS.find((p) => p.id === id);
+/** Plano escondido para testar a cobrança (R$ 5 é o mínimo do Asaas). Só o dono da plataforma atribui, em Plataforma → Empresas → Editar. */
+export const TEST_PLAN: Plan = { id: 'teste', name: 'Teste de pagamento', price: 5, tagline: 'Só para testar a cobrança', maxUsers: null, maxConnections: null, features: ['Plano interno de teste'] };
+export const ALL_PLANS = [...PLANS, TEST_PLAN];
+export const planById = (id?: string | null) => ALL_PLANS.find((p) => p.id === id);
 export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });

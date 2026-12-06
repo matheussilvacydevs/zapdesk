@@ -2,7 +2,7 @@
 import { Building2, Check, KeyRound, Settings2, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
-import { planById } from '@/lib/plans';
+import { ALL_PLANS, planById } from '@/lib/plans';
 import { PageShell } from '@/components/page';
 import { useMe } from '@/components/session';
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea, Toggle, cx } from '@/components/ui';
@@ -64,7 +64,7 @@ function Companies() {
     if (!edit) return;
     setError(null);
     try {
-      await api(`/api/companies/${edit.id}`, { method: 'PATCH', body: { name: edit.name, document: edit.document ?? '', active: edit.active, notes: edit.notes, maxUsers: num(edit.maxUsers), maxConnections: num(edit.maxConnections), billingStatus: edit.billingStatus, trialEndsAt: edit.trialEndsAt || null, paidUntil: edit.paidUntil || null } });
+      await api(`/api/companies/${edit.id}`, { method: 'PATCH', body: { name: edit.name, document: edit.document ?? '', active: edit.active, notes: edit.notes, maxUsers: num(edit.maxUsers), maxConnections: num(edit.maxConnections), plan: edit.plan || null, billingStatus: edit.billingStatus, trialEndsAt: edit.trialEndsAt || null, paidUntil: edit.paidUntil || null } });
       setEdit(null);
       load();
     } catch (e) { setError((e as Error).message); }
@@ -164,6 +164,12 @@ function Companies() {
               <Field label="Máx. conexões" hint="vazio = ilimitado"><Input type="number" min={1} value={edit.maxConnections} onChange={(e) => setEdit({ ...edit, maxConnections: e.target.value })} /></Field>
             </div>
             <Field label="Anotações internas" hint="Só os administradores globais veem (plano, contato, cobrança...)"><Textarea rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
+            <Field label="Plano" hint="“Teste de pagamento” cobra R$ 5 — use para testar o Asaas">
+              <Select value={edit.plan ?? ''} onChange={(e) => setEdit({ ...edit, plan: e.target.value || null })}>
+                <option value="">Nenhum</option>
+                {ALL_PLANS.map((p) => <option key={p.id} value={p.id}>{p.name} — R$ {p.price}/mês</option>)}
+              </Select>
+            </Field>
             <div className="grid grid-cols-3 gap-3">
               <Field label="Cobrança">
                 <Select value={edit.billingStatus} onChange={(e) => setEdit({ ...edit, billingStatus: e.target.value })}>
