@@ -5,7 +5,7 @@ import { PageShell } from '@/components/page';
 import { Button, Card, Field, Input, PageHeader, Textarea, Toggle } from '@/components/ui';
 
 type Day = { active: boolean; open: string; close: string };
-type Settings = { businessHours: { enabled: boolean; days: Record<string, Day> }; outOfHoursMessage: string; signMessages: boolean; timezone: string };
+type Settings = { businessHours: { enabled: boolean; days: Record<string, Day> }; outOfHoursMessage: string; signMessages: boolean; timezone: string; ratingEnabled: boolean; ratingMessage: string; ratingThanks: string; autoAssign: boolean };
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 export default function ConfiguracoesPage() {
@@ -31,6 +31,30 @@ export default function ConfiguracoesPage() {
           <Field label="Nome exibido aos clientes"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Toggle checked={s.signMessages} onChange={(v) => setS({ ...s, signMessages: v })} label="Assinar mensagens com o nome do atendente" />
           <Field label="Fuso horário"><Input value={s.timezone} onChange={(e) => setS({ ...s, timezone: e.target.value })} /></Field>
+        </Card>
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">Distribuição automática</h3>
+              <p className="text-xs text-slate-500">Novas conversas da fila vão direto para o atendente online do setor com menos atendimentos abertos. Se ninguém estiver online, ficam aguardando.</p>
+            </div>
+            <Toggle checked={s.autoAssign} onChange={(v) => setS({ ...s, autoAssign: v })} />
+          </div>
+        </Card>
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">Pesquisa de satisfação</h3>
+              <p className="text-xs text-slate-500">Ao encerrar um atendimento humano, o cliente recebe um pedido de nota de 1 a 5. As notas aparecem no Painel.</p>
+            </div>
+            <Toggle checked={s.ratingEnabled} onChange={(v) => setS({ ...s, ratingEnabled: v })} />
+          </div>
+          {s.ratingEnabled && (
+            <>
+              <Field label="Pergunta"><Textarea rows={2} value={s.ratingMessage} onChange={(e) => setS({ ...s, ratingMessage: e.target.value })} /></Field>
+              <Field label="Agradecimento"><Input value={s.ratingThanks} onChange={(e) => setS({ ...s, ratingThanks: e.target.value })} /></Field>
+            </>
+          )}
         </Card>
         <Card className="space-y-4 p-5">
           <div className="flex items-center justify-between">

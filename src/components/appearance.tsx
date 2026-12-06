@@ -32,7 +32,7 @@ export function AppearanceButton() {
 
   return (
     <div className="relative">
-      <button onClick={() => setOpen((o) => !o)} title="Aparência" className="rounded p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+      <button onClick={() => setOpen((o) => !o)} title="Aparência" className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
         <Palette size={17} />
       </button>
       {open && (

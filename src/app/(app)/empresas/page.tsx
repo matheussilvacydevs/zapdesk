@@ -1,36 +1,40 @@
 'use client';
-import { Building2, Check, KeyRound, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Building2, Check, KeyRound, Settings2, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { planById } from '@/lib/plans';
 import { PageShell } from '@/components/page';
 import { useMe } from '@/components/session';
-import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Textarea, Toggle, cx } from '@/components/ui';
+import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea, Toggle, cx } from '@/components/ui';
+import { PlatformSettingsTab } from './settings';
 
 type Company = {
   id: string; name: string; document: string | null; active: boolean; createdAt: string;
   maxUsers: number | null; maxConnections: number | null; notes: string;
   pending: boolean; plan: string | null; phone: string | null;
+  billingStatus: string; trialEndsAt: string | null; paidUntil: string | null;
   _count: { users: number; connections: number; tickets: number };
 };
 type Admin = { id: string; name: string; email: string; active: boolean; lastLoginAt: string | null; createdAt: string };
 
 const when = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca');
+const ymd = (d: string | null) => (d ? new Date(d).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : '');
+const BILL: Record<string, [string, string]> = { EXEMPT: ['Isenta', 'bg-slate-100 text-slate-600'], TRIAL: ['Teste', 'bg-sky-100 text-sky-700'], ACTIVE: ['Pagando', 'bg-emerald-100 text-emerald-700'], OVERDUE: ['Atrasada', 'bg-red-50 text-red-700'], CANCELED: ['Cancelada', 'bg-slate-200 text-slate-600'] };
 const num = (v: string) => (v.trim() ? Math.max(1, Number(v) || 1) : null);
 
 export default function PlataformaPage() {
-  const [tab, setTab] = useState<'companies' | 'admins'>('companies');
+  const [tab, setTab] = useState<'companies' | 'admins' | 'settings'>('companies');
   return (
     <PageShell>
       <PageHeader title="Plataforma" subtitle="Empresas clientes e administradores globais do ZapDesk" />
-      <div className="mb-5 inline-flex gap-1 rounded-lg bg-slate-200/60 p-1">
-        {([['companies', 'Empresas', Building2], ['admins', 'Administradores globais', ShieldCheck]] as const).map(([k, label, Icon]) => (
+      <div className="mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-200/60 p-1">
+        {([['companies', 'Empresas', Building2], ['admins', 'Administradores', ShieldCheck], ['settings', 'Configurações', Settings2]] as const).map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} className={cx('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', tab === k ? 'bg-surface text-emerald-700 shadow' : 'text-slate-600')}>
             <Icon size={15} /> {label}
           </button>
         ))}
       </div>
-      {tab === 'companies' ? <Companies /> : <Admins />}
+      {tab === 'companies' ? <Companies /> : tab === 'admins' ? <Admins /> : <PlatformSettingsTab />}
     </PageShell>
   );
 }
@@ -41,7 +45,7 @@ function Companies() {
   const me = useMe();
   const [list, setList] = useState<Company[]>([]);
   const [create, setCreate] = useState<Record<string, string> | null>(null);
-  const [edit, setEdit] = useState<(Omit<Company, 'maxUsers' | 'maxConnections'> & { maxUsers: string; maxConnections: string }) | null>(null);
+  const [edit, setEdit] = useState<(Omit<Company, 'maxUsers' | 'maxConnections' | 'trialEndsAt' | 'paidUntil'> & { maxUsers: string; maxConnections: string; trialEndsAt: string; paidUntil: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = () => api<Company[]>('/api/companies').then(setList);
   useEffect(() => { load(); }, []);
@@ -59,7 +63,7 @@ function Companies() {
     if (!edit) return;
     setError(null);
     try {
-      await api(`/api/companies/${edit.id}`, { method: 'PATCH', body: { name: edit.name, document: edit.document ?? '', active: edit.active, notes: edit.notes, maxUsers: num(edit.maxUsers), maxConnections: num(edit.maxConnections) } });
+      await api(`/api/companies/${edit.id}`, { method: 'PATCH', body: { name: edit.name, document: edit.document ?? '', active: edit.active, notes: edit.notes, maxUsers: num(edit.maxUsers), maxConnections: num(edit.maxConnections), billingStatus: edit.billingStatus, trialEndsAt: edit.trialEndsAt || null, paidUntil: edit.paidUntil || null } });
       setEdit(null);
       load();
     } catch (e) { setError((e as Error).message); }
@@ -107,9 +111,10 @@ function Companies() {
               </div>
               <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', c.pending ? 'bg-amber-100 text-amber-800' : c.active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-50 text-red-700')}>{c.pending ? 'Aguardando' : c.active ? 'Ativa' : 'Suspensa'}</span>
             </div>
-            {(c.plan || c.phone) && (
+            {(c.plan || c.phone || c.billingStatus !== 'EXEMPT') && (
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                 {c.plan && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium">Plano {planById(c.plan)?.name ?? c.plan}</span>}
+                <span className={cx('rounded px-1.5 py-0.5 font-medium', BILL[c.billingStatus]?.[1])}>{BILL[c.billingStatus]?.[0]}{c.billingStatus === 'TRIAL' && c.trialEndsAt ? ` até ${new Date(c.trialEndsAt).toLocaleDateString('pt-BR')}` : ''}{c.billingStatus === 'ACTIVE' && c.paidUntil ? ` até ${new Date(c.paidUntil).toLocaleDateString('pt-BR')}` : ''}</span>
                 {c.phone && <a href={`https://wa.me/${c.phone.length <= 11 ? '55' + c.phone : c.phone}`} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">WhatsApp {c.phone}</a>}
               </div>
             )}
@@ -122,7 +127,7 @@ function Companies() {
             <div className="flex flex-wrap gap-2">
               {c.pending && <Button size="sm" onClick={() => approve(c)} ><Check size={14} /> Aprovar</Button>}
               <Button size="sm" variant={c.pending ? 'secondary' : 'primary'} onClick={() => enter(c)} disabled={c.id === me.companyId}><LogIn size={14} /> {c.id === me.companyId ? 'Você está aqui' : 'Acessar'}</Button>
-              <Button size="sm" variant="secondary" onClick={() => { setError(null); setEdit({ ...c, maxUsers: c.maxUsers ? String(c.maxUsers) : '', maxConnections: c.maxConnections ? String(c.maxConnections) : '' }); }}><Pencil size={14} /> Editar</Button>
+              <Button size="sm" variant="secondary" onClick={() => { setError(null); setEdit({ ...c, maxUsers: c.maxUsers ? String(c.maxUsers) : '', maxConnections: c.maxConnections ? String(c.maxConnections) : '', trialEndsAt: ymd(c.trialEndsAt), paidUntil: ymd(c.paidUntil) }); }}><Pencil size={14} /> Editar</Button>
               <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => remove(c)} title="Excluir"><Trash2 size={14} /></Button>
             </div>
           </Card>
@@ -158,6 +163,16 @@ function Companies() {
               <Field label="Máx. conexões" hint="vazio = ilimitado"><Input type="number" min={1} value={edit.maxConnections} onChange={(e) => setEdit({ ...edit, maxConnections: e.target.value })} /></Field>
             </div>
             <Field label="Anotações internas" hint="Só os administradores globais veem (plano, contato, cobrança...)"><Textarea rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Cobrança">
+                <Select value={edit.billingStatus} onChange={(e) => setEdit({ ...edit, billingStatus: e.target.value })}>
+                  {Object.entries(BILL).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              </Field>
+              <Field label="Teste até"><Input type="date" value={edit.trialEndsAt} onChange={(e) => setEdit({ ...edit, trialEndsAt: e.target.value })} /></Field>
+              <Field label="Pago até"><Input type="date" value={edit.paidUntil} onChange={(e) => setEdit({ ...edit, paidUntil: e.target.value })} /></Field>
+            </div>
+            <p className="-mt-1 text-xs text-slate-500">"Isenta" nunca é cobrada nem bloqueada (clientes antigos, parceiros). As demais seguem o Asaas automaticamente.</p>
             <Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label={edit.active ? 'Empresa ativa' : 'Empresa suspensa (ninguém dela consegue entrar)'} />
             <ErrorText error={error} />
             <Button className="w-full" onClick={submitEdit}>Salvar</Button>

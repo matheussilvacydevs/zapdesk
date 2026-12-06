@@ -1,5 +1,5 @@
 'use client';
-import { MessagesSquare, Plus, Search, Settings2, SquareKanban } from 'lucide-react';
+import { Download, MessagesSquare, Plus, Search, Settings2, SquareKanban } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api, getSocket } from '@/lib/client';
 import { isManagerRole, useMe } from '@/components/session';
@@ -95,6 +95,7 @@ export default function KanbanPage() {
             {board && (
               <div className="flex shrink-0 items-center gap-2">
                 <span className="hidden text-sm text-slate-500 sm:block">{board.cards.length} cards{total > 0 && <> · <b className="text-slate-700">{brlShort(total)}</b></>}</span>
+                <a href={`/api/boards/${board.id}/export`} title="Baixar planilha (Excel/CSV)" className="rounded-lg border border-slate-300 bg-surface p-1.5 text-slate-600 hover:bg-slate-50"><Download size={15} /></a>
                 {manager && <Button size="sm" variant="secondary" onClick={() => setEditOpen(true)} title="Editar quadro e etapas"><Settings2 size={15} /> <span className="hidden sm:inline">Etapas</span></Button>}
               </div>
             )}

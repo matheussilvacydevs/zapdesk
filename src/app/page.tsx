@@ -8,6 +8,8 @@ import { COOKIE } from '@/lib/auth';
 import { PLANS, brl } from '@/lib/plans';
 import { Logo } from '@/components/brand';
 import { ProductMockup } from '@/components/site/mockup';
+import { SiteExtras } from '@/components/site/site-extras';
+import { getPlatform } from '@/server/platform';
 
 export const metadata: Metadata = {
   title: { absolute: 'ZapDesk — Atendimento no WhatsApp para provedores e empresas' },
@@ -39,11 +41,12 @@ const FAQ = [
   { q: 'A inteligência artificial responde sozinha?', a: 'Quando ativada, a IA responde as dúvidas com base nas informações da sua empresa e transfere para um atendente sempre que o cliente pedir.' },
   { q: 'Quais sistemas de provedor são integrados?', a: 'IXC Provedor e SGP: o cliente consulta a 2ª via do boleto e pede desbloqueio de confiança pelo próprio WhatsApp.' },
   { q: 'Posso trocar de plano depois?', a: 'Pode. É só falar com a gente que ajustamos o limite de atendentes e números.' },
-  { q: 'Como meu acesso é liberado?', a: 'Depois do cadastro, nossa equipe confere os dados e libera o acesso. Avisamos pelo WhatsApp informado.' },
 ];
 
 export default async function LandingPage() {
   const logged = (await cookies()).has(COOKIE);
+  const { site, billing } = await getPlatform();
+  const trial = !billing.requireApproval && billing.trialDays > 0 ? billing.trialDays : 0;
   return (
     <div className="min-h-full bg-white text-slate-800 dark:bg-slate-100">
       {/* Topo */}
@@ -93,7 +96,7 @@ export default async function LandingPage() {
               <a href="#planos" className="inline-flex items-center justify-center rounded-xl px-6 py-3.5 font-semibold text-zinc-200 ring-1 ring-white/15 hover:bg-white/5">Ver planos</a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-400">
-              {['Conecta pelo QR code', 'Funciona no celular', 'Integra com IXC e SGP'].map((t) => (
+              {[trial ? `${trial} dias grátis` : 'Conecta pelo QR code', 'Funciona no celular', 'Integra com IXC e SGP'].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Check size={15} className="text-emerald-400" /> {t}</li>
               ))}
             </ul>
@@ -165,7 +168,7 @@ export default async function LandingPage() {
       {/* Planos */}
       <section id="planos" className="scroll-mt-16 bg-slate-50 py-20 dark:bg-slate-50">
         <div className="mx-auto max-w-6xl px-4">
-          <SectionTitle kicker="Planos" title="Escolha o tamanho da sua operação" text="Valores mensais por empresa. Precisa de mais atendentes ou números? Fale com a gente." />
+          <SectionTitle kicker="Planos" title="Escolha o tamanho da sua operação" text={`${trial ? `${trial} dias grátis para testar. ` : ''}Valores mensais por empresa, pagos com Pix, boleto ou cartão. Precisa de mais? Fale com a gente.`} />
           <div className="mt-12 grid gap-6 lg:grid-cols-3">
             {PLANS.map((p) => (
               <div key={p.id} className={`relative flex flex-col rounded-2xl p-7 ${p.highlight ? 'bg-zinc-950 text-white shadow-2xl ring-2 ring-emerald-500 lg:-my-3 lg:py-10' : 'border bg-surface'}`}>
@@ -195,7 +198,7 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-3xl px-4">
           <SectionTitle kicker="Dúvidas" title="Perguntas frequentes" />
           <div className="mt-10 divide-y rounded-2xl border bg-surface">
-            {FAQ.map(({ q, a }) => (
+            {[...FAQ, { q: 'Como meu acesso é liberado?', a: trial ? `Na hora: você cria a conta e já tem ${trial} dias grátis para testar. Depois, é só assinar pelo próprio painel com Pix, boleto ou cartão.` : 'Depois do cadastro, nossa equipe confere os dados e libera o acesso. Avisamos pelo WhatsApp informado.' }].map(({ q, a }) => (
               <details key={q} className="group p-5 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-slate-900">
                   {q}
@@ -213,7 +216,7 @@ export default async function LandingPage() {
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-zinc-950 px-6 py-14 text-center text-white">
           <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[40rem] -translate-x-1/2 rounded-full bg-emerald-500/30 blur-3xl" />
           <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-4xl">Pronto para organizar seu WhatsApp?</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-zinc-400">Crie sua conta agora. Liberamos o acesso e ajudamos você a conectar o primeiro número.</p>
+          <p className="relative mx-auto mt-3 max-w-xl text-zinc-400">{trial ? `Crie sua conta e teste grátis por ${trial} dias. Leva 1 minuto.` : 'Crie sua conta agora. Liberamos o acesso e ajudamos você a conectar o primeiro número.'}</p>
           <Link href="/cadastro" className="relative mt-8 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-7 py-3.5 font-semibold hover:bg-emerald-500">Criar minha conta <ArrowRight size={18} /></Link>
         </div>
       </section>
@@ -221,14 +224,21 @@ export default async function LandingPage() {
       <footer className="border-t py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row">
           <Logo size={26} />
-          <div className="flex gap-5">
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
             <a href="#planos" className="hover:text-slate-800">Planos</a>
             <Link href="/login" className="hover:text-slate-800">Entrar</Link>
             <Link href="/cadastro" className="hover:text-slate-800">Criar conta</Link>
+            <Link href="/termos" className="hover:text-slate-800">Termos de Uso</Link>
+            <Link href="/privacidade" className="hover:text-slate-800">Privacidade</Link>
           </div>
-          <span>© {new Date().getFullYear()} ZapDesk</span>
+          <span className="text-center sm:text-right">
+            © {new Date().getFullYear()} {site.legalName || 'ZapDesk'}
+            {site.document && <span className="block text-xs">CNPJ {site.document}</span>}
+          </span>
         </div>
+        <p className="mx-auto mt-4 max-w-6xl px-4 text-center text-[11px] text-slate-400">WhatsApp é marca registrada da Meta Platforms, Inc. O ZapDesk não é afiliado ao WhatsApp nem à Meta.</p>
       </footer>
+      <SiteExtras />
     </div>
   );
 }

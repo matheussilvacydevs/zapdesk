@@ -67,6 +67,13 @@ model Company {
   plan        String?
   /// WhatsApp do responsável (contato comercial)
   phone       String?
+  /// cobrança: EXEMPT (isenta), TRIAL, ACTIVE, OVERDUE, CANCELED
+  billingStatus       String    @default("EXEMPT")
+  trialEndsAt         DateTime?
+  paidUntil           DateTime?
+  overdueSince        DateTime?
+  asaasCustomerId     String?
+  asaasSubscriptionId String?
   /// { businessHours: { enabled, days: { "1": ["08:00","18:00"], ... } }, outOfHoursMessage, ratingEnabled }
   settings    Json     @default("{}")
   createdAt   DateTime @default(now())
@@ -85,6 +92,9 @@ model Company {
   stickers     Sticker[]
   boards       Board[]
   cards        Card[]
+
+  @@index([asaasCustomerId])
+  @@index([asaasSubscriptionId])
 }
 
 model User {
@@ -106,6 +116,8 @@ model User {
   tickets  Ticket[]
   messages Message[]
   cards    Card[]
+  pushSubs PushSubscription[]
+  resets   PasswordReset[]
 }
 
 model Queue {
@@ -215,6 +227,9 @@ model Ticket {
   createdAt     DateTime     @default(now())
   acceptedAt    DateTime?
   closedAt      DateTime?
+  /// avaliação do cliente (1 a 5) pedida ao encerrar
+  ratingAskedAt DateTime?
+  rating        Int?
 
   messages Message[]
 
@@ -373,4 +388,36 @@ model Card {
 
   @@index([boardId, columnId])
   @@index([contactId])
+}
+
+/// Inscrição para notificações no celular/computador (Web Push)
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// Eventos de webhook do Asaas já processados (o Asaas pode reenviar)
+model BillingEvent {
+  id        String   @id
+  companyId String?
+  event     String
+  payload   Json
+  createdAt DateTime @default(now())
 }

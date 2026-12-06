@@ -8,7 +8,7 @@ export const COOKIE = 'zd_token';
  * companyId = empresa que está sendo vista agora. Para o administrador global ela muda
  * quando ele "entra" em outra empresa. sv = versão da sessão (ver User.sessionVersion).
  */
-export type Session = { userId: string; companyId: string; role: Role; name: string; sv?: number };
+export type Session = { userId: string; companyId: string; role: Role; name: string; sv?: number; /** assinatura vencida: só a cobrança fica liberada */ blocked?: boolean };
 
 export async function signSession(s: Session) {
   return new SignJWT(s as unknown as Record<string, unknown>)

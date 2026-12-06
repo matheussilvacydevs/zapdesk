@@ -3,6 +3,9 @@ import { newProtocol, onlyDigits } from '@/lib/utils';
 import { saveMessage, storeMedia } from './messages';
 import { emitTicket } from './tickets';
 import { botOnNewTicket, botOnMessage } from '../bot/engine';
+import { notifyInbound } from '../push';
+import { autoAssign } from './distribution';
+import { handleRatingReply } from './rating';
 
 export type Incoming = {
   connectionId: string;
@@ -53,6 +56,8 @@ async function process(m: Incoming) {
     where: { companyId: m.companyId, contactId: contact.id, status: { not: 'CLOSED' } },
     orderBy: { createdAt: 'desc' },
   });
+  // resposta à pesquisa de satisfação de um atendimento já encerrado
+  if (!ticket && !m.fromMe && (await handleRatingReply(contact.id, m))) return;
   let isNew = false;
   if (!ticket) {
     const conn = await prisma.connection.findUniqueOrThrow({ where: { id: m.connectionId } });
@@ -84,8 +89,13 @@ async function process(m: Incoming) {
     createdAt: m.timestamp,
   });
   if (isNew) await emitTicket(ticket.id);
+  if (m.fromMe) return;
 
-  if (m.fromMe || ticket.status !== 'BOT') return;
-  if (isNew) await botOnNewTicket(ticket.id);
-  else await botOnMessage(ticket.id, m.body);
+  if (ticket.status === 'BOT') {
+    if (isNew) await botOnNewTicket(ticket.id);
+    else await botOnMessage(ticket.id, m.body);
+  } else if (isNew && ticket.status === 'PENDING') {
+    await autoAssign(ticket.id);
+  }
+  notifyInbound(ticket.id, m.body || (m.media ? '📎 Mídia' : '')).catch((e) => console.error('[push]', e));
 }

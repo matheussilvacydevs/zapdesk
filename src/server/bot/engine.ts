@@ -1,4 +1,5 @@
 import type { BotNode, BotNodeType } from '@prisma/client';
+import { autoAssign } from '../services/distribution';
 import { prisma } from '@/lib/prisma';
 import { formatDoc, greetingByHour, isValidDoc, money, onlyDigits, renderTemplate } from '@/lib/utils';
 import { WANTS_HUMAN, aiBotReply } from '../ai/prompts';
@@ -79,6 +80,7 @@ async function toHuman(ticketId: string, queueId: string | null, message?: strin
   await say(ticketId, message || `Certo! Você será atendido${queue ? ` pelo setor *${queue.name}*` : ''} em instantes. Aguarde, por favor. 😊\nProtocolo: *${ticket.protocol}*`);
   if (!isOpenNow(settings)) await say(ticketId, settings.outOfHoursMessage);
   await updateTicket(ticketId, { status: 'PENDING', queueId: queueId ?? ticket.queueId, botState: undefined });
+  await autoAssign(ticketId);
 }
 
 export async function botOnMessage(ticketId: string, raw: string) {

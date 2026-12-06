@@ -11,6 +11,12 @@ export type CompanySettings = {
   outOfHoursMessage?: string;
   signMessages?: boolean;
   timezone?: string;
+  /** pesquisa de satisfação ao encerrar */
+  ratingEnabled?: boolean;
+  ratingMessage?: string;
+  ratingThanks?: string;
+  /** distribui conversas da fila automaticamente para quem está online */
+  autoAssign?: boolean;
 };
 
 export const defaultSettings: Required<CompanySettings> = {
@@ -23,6 +29,10 @@ export const defaultSettings: Required<CompanySettings> = {
   outOfHoursMessage: 'Nosso horário de atendimento humano é de segunda a sexta, das 08h às 18h. Sua mensagem ficou registrada e responderemos assim que possível.',
   signMessages: true,
   timezone: 'America/Sao_Paulo',
+  ratingEnabled: false,
+  ratingMessage: 'Como você avalia o nosso atendimento? Responda com uma nota de *1* (ruim) a *5* (excelente).',
+  ratingThanks: 'Obrigado pela sua avaliação! 💚',
+  autoAssign: false,
 };
 
 export function companySettings(c: Pick<Company, 'settings'>): Required<CompanySettings> {

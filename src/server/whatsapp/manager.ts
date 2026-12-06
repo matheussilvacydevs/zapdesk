@@ -19,6 +19,7 @@ import makeWASocket, {
   type WASocket,
 } from 'baileys';
 import pino from 'pino';
+import { alertDisconnected } from '../alerts';
 import QRCode from 'qrcode';
 import type { ConnectionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -61,8 +62,10 @@ export class WhatsAppManager {
 
   private async setStatus(id: string, status: ConnectionStatus, extra: { qrCode?: string | null; pairingCode?: string | null; phone?: string | null } = {}) {
     const clear = status === 'QRCODE' ? {} : { qrCode: null, pairingCode: null };
+    const prev = await prisma.connection.findUnique({ where: { id }, select: { status: true } });
     const c = await prisma.connection.update({ where: { id }, data: { status, ...clear, ...extra } });
     await emit(c.companyId, 'connection:update', c);
+    if (prev?.status === 'CONNECTED' && status === 'DISCONNECTED') alertDisconnected(c.companyId, c.name).catch((e) => console.error('[alerta]', e));
     return c;
   }
 

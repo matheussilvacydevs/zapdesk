@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Building2, Cable, LayoutDashboard, LogOut, Menu, MessagesSquare, Plug, Settings, Sparkles, SquareKanban, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
+import { AlertTriangle, Bot, Building2, CreditCard, Lock, Cable, LayoutDashboard, LogOut, Menu, MessagesSquare, Plug, Settings, Sparkles, SquareKanban, Tags, Users, UsersRound, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, initials } from '@/lib/client';
 import { AppearanceButton } from './appearance';
+import { PushButton } from './push-button';
 import { Logo, LogoMark } from './brand';
 import { cx } from './ui';
 import { ROLE_LABEL, isAdminRole, isManagerRole, useMe } from './session';
@@ -26,7 +27,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className={cx('fixed inset-y-0 left-0 z-50 flex transition-transform md:static md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <Sidebar onClose={() => setOpen(false)} />
       </div>
-      <main className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <BillingBanner />
+        <div className="min-h-0 flex-1 overflow-hidden">{me.billing?.blocked && me.role !== 'SUPERADMIN' && path !== '/assinatura' ? <Blocked /> : children}</div>
+      </main>
     </div>
   );
 }
@@ -47,6 +51,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { href: '/ia', label: 'Inteligência artificial', icon: Sparkles, show: isAdminRole(me.role) },
     { href: '/integracoes', label: 'Integração ERP', icon: Plug, show: isAdminRole(me.role) },
     { href: '/configuracoes', label: 'Configurações', icon: Settings, show: isAdminRole(me.role) },
+    { href: '/assinatura', label: 'Assinatura', icon: CreditCard, show: isAdminRole(me.role) && !!me.billing && me.billing.status !== 'EXEMPT' },
     { href: '/empresas', label: 'Plataforma', icon: Building2, show: me.role === 'SUPERADMIN' },
   ];
   async function logout() {
@@ -75,14 +80,15 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
           </Link>
         ))}
       </nav>
-      <div className="flex items-center gap-2 border-t border-zinc-800 p-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-white">{initials(me.name)}</div>
+      <div className="flex items-center gap-1.5 border-t border-zinc-800 p-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-white">{initials(me.name)}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-white">{me.name}</div>
-          <div className="text-[11px] text-zinc-400">{ROLE_LABEL[me.role]}</div>
+          <div className="truncate text-[11px] text-zinc-400">{ROLE_LABEL[me.role]}</div>
         </div>
+        <PushButton />
         <AppearanceButton />
-        <button onClick={logout} title="Sair" className="rounded p-1.5 hover:bg-zinc-800"><LogOut size={16} /></button>
+        <button onClick={logout} title="Sair" className="rounded p-1 hover:bg-zinc-800"><LogOut size={16} /></button>
       </div>
     </aside>
   );
@@ -114,6 +120,38 @@ function CompanySwitcher() {
       >
         {me.companies!.map((c) => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' (suspensa)'}</option>)}
       </select>
+    </div>
+  );
+}
+
+/** Aviso de teste acabando / pagamento atrasado (só para quem administra). */
+function BillingBanner() {
+  const me = useMe();
+  const path = usePathname();
+  const b = me.billing;
+  if (!b?.warning || b.blocked || !isAdminRole(me.role) || path === '/assinatura') return null;
+  return (
+    <div className="flex items-center gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+      <AlertTriangle size={16} className="shrink-0" />
+      <span className="flex-1">{b.warning}</span>
+      <Link href="/assinatura" className="shrink-0 rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700">{b.status === 'TRIAL' ? 'Assinar agora' : 'Pagar agora'}</Link>
+    </div>
+  );
+}
+
+function Blocked() {
+  const me = useMe();
+  const admin = isAdminRole(me.role);
+  return (
+    <div className="flex h-full items-center justify-center p-6">
+      <div className="max-w-md text-center">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-700"><Lock size={30} /></span>
+        <h1 className="mt-5 text-2xl font-bold text-slate-900">{me.billing?.warning ?? 'Acesso suspenso'}</h1>
+        <p className="mt-2 text-slate-500">
+          {admin ? 'Regularize a assinatura para liberar o painel na hora. Seus dados e conversas continuam guardados.' : 'Peça ao administrador da sua empresa para regularizar a assinatura.'}
+        </p>
+        {admin && <Link href="/assinatura" className="mt-6 inline-block rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-700">Ir para Assinatura</Link>}
+      </div>
     </div>
   );
 }

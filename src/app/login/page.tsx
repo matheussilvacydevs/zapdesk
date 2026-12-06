@@ -36,7 +36,7 @@ export default function LoginPage() {
         <div>
           <IconInput icon={Lock} label="Senha" type={show ? 'text' : 'password'} value={password} onChange={setPassword} autoComplete="current-password" placeholder="Sua senha"
             right={<button type="button" onClick={() => setShow(!show)} className="p-1 text-slate-400 hover:text-slate-600" aria-label={show ? 'Esconder senha' : 'Mostrar senha'}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>} />
-          <p className="mt-1.5 text-right text-xs text-slate-400">Esqueceu a senha? Peça ao administrador da sua empresa.</p>
+          <p className="mt-1.5 text-right text-xs"><Link href="/esqueci-senha" className="font-medium text-emerald-700 hover:underline">Esqueceu a senha?</Link></p>
         </div>
         <ErrorText error={error} />
         <button disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60">

@@ -21,6 +21,10 @@ export const PUT = route(async (req, s) => {
       outOfHoursMessage: z.string(),
       signMessages: z.boolean(),
       timezone: z.string(),
+      ratingEnabled: z.boolean(),
+      ratingMessage: z.string().trim().min(1).max(500),
+      ratingThanks: z.string().trim().min(1).max(500),
+      autoAssign: z.boolean(),
     }).partial(),
   }).parse(await req.json());
   const c = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId } });

@@ -17,6 +17,12 @@ function maskPhone(v: string) {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
+function maskDoc(v: string) {
+  const d = v.replace(/\D/g, '').slice(0, 14);
+  if (d.length <= 11) return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2');
+  return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+}
+
 function strength(p: string) {
   let s = 0;
   if (p.length >= 8) s++;
@@ -40,11 +46,13 @@ export function SignupForm({ initialPlan }: { initialPlan?: string }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!agree) return setError('Confirme que os dados estão corretos para continuar.');
+    if (!agree) return setError('Aceite os Termos de Uso e a Política de Privacidade para continuar.');
     setLoading(true);
     setError(null);
     try {
-      await api('/api/auth/register', { body: f });
+      const r = await api<{ pending: boolean }>('/api/auth/register', { body: { ...f, terms: true } });
+      // sem aprovação manual: já entra e vai conectar o WhatsApp
+      if (!r.pending) return void (window.location.href = '/conexoes');
       setDone(true);
     } catch (err) {
       setError((err as Error).message);
@@ -98,7 +106,7 @@ export function SignupForm({ initialPlan }: { initialPlan?: string }) {
           <IconInput icon={Building2} label="Nome da empresa" value={f.company} onChange={set('company')} placeholder="Ex.: Fibra Net Telecom" autoComplete="organization" />
           <div className="grid gap-4 sm:grid-cols-2">
             <IconInput icon={Phone} label="WhatsApp do responsável" value={f.phone} onChange={(v) => set('phone')(maskPhone(v))} placeholder="(92) 99999-9999" inputMode="tel" autoComplete="tel" />
-            <IconInput icon={FileText} label="CNPJ ou CPF" value={f.document} onChange={set('document')} placeholder="Opcional" required={false} inputMode="numeric" />
+            <IconInput icon={FileText} label="CNPJ ou CPF" value={f.document} onChange={(v) => set('document')(maskDoc(v))} placeholder="Para a nota e a cobrança" inputMode="numeric" />
           </div>
         </fieldset>
 
@@ -125,7 +133,7 @@ export function SignupForm({ initialPlan }: { initialPlan?: string }) {
 
         <label className="flex items-start gap-2.5 text-sm text-slate-600">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" />
-          Confirmo que os dados estão corretos e que vou usar o ZapDesk para atender meus próprios clientes.
+          <span>Li e aceito os <a href="/termos" target="_blank" className="font-medium text-emerald-700 underline">Termos de Uso</a> e a <a href="/privacidade" target="_blank" className="font-medium text-emerald-700 underline">Política de Privacidade</a>.</span>
         </label>
 
         <ErrorText error={error} />
