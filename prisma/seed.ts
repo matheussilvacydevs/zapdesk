@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { PrismaClient, type Prisma } from '@prisma/client';
 
 import { normalizeDbEnv } from '../src/lib/db-env';
-import { ensureDemo } from '../src/server/demo';
+import { ensureDemo, refreshDemo } from '../src/server/demo';
 
 normalizeDbEnv();
 
@@ -16,7 +16,7 @@ const SEED_EMAILS = (superEmail: string) => [superEmail, 'admin@zapdesk.local', 
 async function main() {
   await base();
   // a demonstração nunca pode derrubar o deploy
-  await ensureDemo(prisma, DEMO_HASH).then((c) => c && console.log('Empresa de demonstração criada.')).catch((e) => console.error('[demo]', e));
+  await ensureDemo(prisma, DEMO_HASH).then((created) => (created ? console.log('Empresa de demonstração criada.') : refreshDemo(prisma, true))).catch((e) => console.error('[demo]', e));
 }
 
 async function base() {

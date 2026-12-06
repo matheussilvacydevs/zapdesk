@@ -72,9 +72,9 @@ export async function ensureDemo(db: PrismaClient, passwordHash: string) {
 const today = () => startOfDayBR().toISOString();
 
 /** No primeiro acesso do dia, refaz os dados para as datas ficarem atuais e apagar o que visitantes mexeram. */
-export async function refreshDemo(db: PrismaClient) {
+export async function refreshDemo(db: PrismaClient, force = false) {
   const old = await db.systemSetting.findUnique({ where: { key: KEY } });
-  if (!old || old.value === today()) return;
+  if (!old || (!force && old.value === today())) return;
   // só um acesso simultâneo consegue trocar o valor e refazer
   const { count } = await db.systemSetting.updateMany({ where: { key: KEY, value: old.value }, data: { value: today() } });
   if (!count) return;
