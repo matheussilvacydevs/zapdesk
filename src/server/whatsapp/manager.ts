@@ -121,7 +121,7 @@ export class WhatsAppManager {
       ...(version ? { version } : {}),
       logger,
       auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
-      browser: Browsers.ubuntu('ZapDesk'),
+      browser: Browsers.ubuntu('Chrome'), // o pareamento por código só é aceito com um navegador "real"
       markOnlineOnConnect: false,
       syncFullHistory: false,
       emitOwnEvents: false,
@@ -150,6 +150,7 @@ export class WhatsAppManager {
               session.pairingRequested = true;
               const code = await sock.requestPairingCode(pairPhone);
               const pretty = code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
+              console.log(`[wa] código de pareamento gerado para +${pairPhone.slice(0, 4)}…${pairPhone.slice(-4)} (${pairPhone.length} dígitos)`);
               await this.setStatus(id, 'QRCODE', { qrCode: null, pairingCode: pretty });
             }
           } else {
