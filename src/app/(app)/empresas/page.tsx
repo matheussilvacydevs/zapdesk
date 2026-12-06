@@ -1,7 +1,8 @@
 'use client';
-import { Building2, KeyRound, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Building2, Check, KeyRound, LogIn, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
+import { planById } from '@/lib/plans';
 import { PageShell } from '@/components/page';
 import { useMe } from '@/components/session';
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Textarea, Toggle, cx } from '@/components/ui';
@@ -9,6 +10,7 @@ import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Textarea, Tog
 type Company = {
   id: string; name: string; document: string | null; active: boolean; createdAt: string;
   maxUsers: number | null; maxConnections: number | null; notes: string;
+  pending: boolean; plan: string | null; phone: string | null;
   _count: { users: number; connections: number; tickets: number };
 };
 type Admin = { id: string; name: string; email: string; active: boolean; lastLoginAt: string | null; createdAt: string };
@@ -68,6 +70,13 @@ function Companies() {
       window.location.href = '/atendimentos';
     } catch (e) { alert((e as Error).message); }
   }
+  async function approve(c: Company) {
+    if (!confirm(`Liberar o acesso de "${c.name}"?`)) return;
+    try {
+      await api(`/api/companies/${c.id}`, { method: 'PATCH', body: { active: true } });
+      load();
+    } catch (e) { alert((e as Error).message); }
+  }
   async function remove(c: Company) {
     const typed = prompt(`Isso apaga a empresa e TODOS os dados dela (atendimentos, contatos, usuários).\n\nDigite o nome exato para confirmar:\n${c.name}`);
     if (typed === null) return;
@@ -82,17 +91,28 @@ function Companies() {
       <div className="mb-3 flex justify-end">
         <Button onClick={() => { setError(null); setCreate({ name: '', document: '', adminName: '', adminEmail: '', adminPassword: '', maxUsers: '', maxConnections: '' }); }}><Plus size={16} /> Nova empresa</Button>
       </div>
+      {list.some((c) => c.pending) && (
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <b>{list.filter((c) => c.pending).length}</b> cadastro(s) feito(s) pelo site aguardando aprovação. Confira os dados, fale com o cliente pelo WhatsApp e clique em <b>Aprovar</b>.
+        </div>
+      )}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((c) => (
-          <Card key={c.id} className={cx('p-4', !c.active && 'opacity-70')}>
+        {[...list].sort((a, b) => Number(b.pending) - Number(a.pending)).map((c) => (
+          <Card key={c.id} className={cx('p-4', !c.active && !c.pending && 'opacity-70', c.pending && 'ring-2 ring-amber-400')}>
             <div className="mb-3 flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 font-bold text-emerald-700">{c.name.slice(0, 1).toUpperCase()}</div>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold">{c.name}</div>
                 <div className="text-xs text-slate-500">{c.document || 'sem CNPJ'} · desde {new Date(c.createdAt).toLocaleDateString('pt-BR')}</div>
               </div>
-              <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', c.active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-50 text-red-700')}>{c.active ? 'Ativa' : 'Suspensa'}</span>
+              <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', c.pending ? 'bg-amber-100 text-amber-800' : c.active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-50 text-red-700')}>{c.pending ? 'Aguardando' : c.active ? 'Ativa' : 'Suspensa'}</span>
             </div>
+            {(c.plan || c.phone) && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                {c.plan && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium">Plano {planById(c.plan)?.name ?? c.plan}</span>}
+                {c.phone && <a href={`https://wa.me/${c.phone.length <= 11 ? '55' + c.phone : c.phone}`} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">WhatsApp {c.phone}</a>}
+              </div>
+            )}
             <div className="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
               <Stat label="Usuários" value={c._count.users} max={c.maxUsers} />
               <Stat label="Conexões" value={c._count.connections} max={c.maxConnections} />
@@ -100,7 +120,8 @@ function Companies() {
             </div>
             {c.notes && <p className="mb-3 line-clamp-2 rounded bg-slate-50 p-2 text-xs text-slate-600">{c.notes}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => enter(c)} disabled={c.id === me.companyId}><LogIn size={14} /> {c.id === me.companyId ? 'Você está aqui' : 'Acessar'}</Button>
+              {c.pending && <Button size="sm" onClick={() => approve(c)} ><Check size={14} /> Aprovar</Button>}
+              <Button size="sm" variant={c.pending ? 'secondary' : 'primary'} onClick={() => enter(c)} disabled={c.id === me.companyId}><LogIn size={14} /> {c.id === me.companyId ? 'Você está aqui' : 'Acessar'}</Button>
               <Button size="sm" variant="secondary" onClick={() => { setError(null); setEdit({ ...c, maxUsers: c.maxUsers ? String(c.maxUsers) : '', maxConnections: c.maxConnections ? String(c.maxConnections) : '' }); }}><Pencil size={14} /> Editar</Button>
               <Button size="sm" variant="ghost" className="ml-auto text-red-600" onClick={() => remove(c)} title="Excluir"><Trash2 size={14} /></Button>
             </div>

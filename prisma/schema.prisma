@@ -61,6 +61,12 @@ model Company {
   maxConnections Int?
   /// anotações internas dos administradores globais
   notes       String   @default("")
+  /// cadastro feito pelo site, aguardando aprovação de um administrador global
+  pending     Boolean  @default(false)
+  /// plano escolhido (ver src/lib/plans.ts)
+  plan        String?
+  /// WhatsApp do responsável (contato comercial)
+  phone       String?
   /// { businessHours: { enabled, days: { "1": ["08:00","18:00"], ... } }, outOfHoursMessage, ratingEnabled }
   settings    Json     @default("{}")
   createdAt   DateTime @default(now())

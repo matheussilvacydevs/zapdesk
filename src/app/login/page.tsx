@@ -1,20 +1,16 @@
 'use client';
-import { Bot, MessagesSquare, Plug, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/client';
-import { Logo, LogoMark } from '@/components/brand';
-import { Button, ErrorText, Field, Input } from '@/components/ui';
-
-const FEATURES = [
-  { icon: MessagesSquare, text: 'Vários atendentes no mesmo número' },
-  { icon: Bot, text: 'Chatbot com menu e 2ª via de boleto' },
-  { icon: Sparkles, text: 'Inteligência artificial para responder' },
-  { icon: Plug, text: 'Integração com IXC e SGP' },
-];
+import { AuthShell } from '@/components/site/auth-shell';
+import { IconInput } from '@/components/site/icon-input';
+import { ErrorText } from '@/components/ui';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -32,43 +28,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full">
-      {/* Painel da marca (computador) */}
-      <div className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-zinc-900 p-10 text-white lg:flex">
-        <div className="pointer-events-none absolute -left-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-emerald-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 right-0 h-[26rem] w-[26rem] rounded-full bg-emerald-700/20 blur-3xl" />
-        <Logo size={40} tone="light" />
-        <div className="relative max-w-md">
-          <h2 className="text-4xl font-extrabold leading-tight tracking-tight">Atendimento no WhatsApp, <span className="text-emerald-400">organizado</span>.</h2>
-          <p className="mt-3 text-zinc-400">Central de atendimento para provedores e empresas: equipe, chatbot e IA no mesmo número.</p>
-          <ul className="mt-8 space-y-3">
-            {FEATURES.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3 text-zinc-300">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-emerald-400 ring-1 ring-white/10"><Icon size={18} /></span>
-                {text}
-              </li>
-            ))}
-          </ul>
+    <AuthShell>
+      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Bem-vindo de volta</h1>
+      <p className="mt-1.5 text-slate-500">Entre para continuar atendendo.</p>
+      <form onSubmit={submit} className="mt-8 space-y-4">
+        <IconInput icon={Mail} label="E-mail" type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus placeholder="voce@empresa.com" />
+        <div>
+          <IconInput icon={Lock} label="Senha" type={show ? 'text' : 'password'} value={password} onChange={setPassword} autoComplete="current-password" placeholder="Sua senha"
+            right={<button type="button" onClick={() => setShow(!show)} className="p-1 text-slate-400 hover:text-slate-600" aria-label={show ? 'Esconder senha' : 'Mostrar senha'}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>} />
+          <p className="mt-1.5 text-right text-xs text-slate-400">Esqueceu a senha? Peça ao administrador da sua empresa.</p>
         </div>
-        <p className="relative text-xs text-zinc-500">© {new Date().getFullYear()} ZapDesk</p>
-      </div>
-
-      {/* Formulário */}
-      <div className="flex flex-1 items-center justify-center bg-slate-100 p-4 lg:max-w-xl">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-surface p-8 shadow-xl ring-1 ring-black/5">
-          <div className="mb-4 flex flex-col items-center gap-3 text-center">
-            <LogoMark size={56} className="drop-shadow" />
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">Zap<span className="text-emerald-600 dark:text-emerald-400">Desk</span></h1>
-              <p className="text-sm text-slate-500">Entre na sua conta</p>
-            </div>
-          </div>
-          <Field label="E-mail"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" /></Field>
-          <Field label="Senha"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></Field>
-          <ErrorText error={error} />
-          <Button className="w-full" disabled={loading}>{loading ? 'Entrando...' : 'Entrar'}</Button>
-        </form>
-      </div>
-    </div>
+        <ErrorText error={error} />
+        <button disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-semibold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60">
+          {loading && <Loader2 size={18} className="animate-spin" />} {loading ? 'Entrando...' : 'Entrar'}
+        </button>
+      </form>
+      <p className="mt-8 text-center text-sm text-slate-500">
+        Ainda não tem conta? <Link href="/cadastro" className="font-semibold text-emerald-700 hover:underline">Criar conta</Link>
+      </p>
+    </AuthShell>
   );
 }

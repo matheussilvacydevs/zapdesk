@@ -24,6 +24,8 @@ async function login(req: Request) {
     // administrador global: entra na própria empresa ou, se não tiver, na primeira cadastrada
     companyId ??= (await prisma.company.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } }))?.id ?? null;
     if (!companyId) return NextResponse.json({ error: 'Nenhuma empresa cadastrada ainda' }, { status: 400 });
+  } else if (user.company?.pending) {
+    return NextResponse.json({ error: 'Seu cadastro está em análise. Avisaremos pelo WhatsApp assim que for liberado.' }, { status: 403 });
   } else if (!companyId || !user.company?.active) {
     return NextResponse.json({ error: 'Empresa suspensa. Fale com o suporte.' }, { status: 403 });
   }

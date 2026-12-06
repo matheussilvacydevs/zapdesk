@@ -14,7 +14,8 @@ export const PATCH = route<{ id: string }>(async (req, s, { id }) => {
     notes: z.string().max(4000).optional(),
   }).parse(await req.json());
   if (b.active === false && id === s.companyId) throw new HttpError(400, 'Entre em outra empresa antes de suspender esta');
-  const c = await prisma.company.update({ where: { id }, data: b });
+  // ativar também aprova um cadastro pendente
+  const c = await prisma.company.update({ where: { id }, data: { ...b, ...(b.active ? { pending: false } : {}) } });
   // suspender derruba as sessões de quem é da empresa
   if (b.active === false) await prisma.user.updateMany({ where: { companyId: id, role: { not: 'SUPERADMIN' } }, data: { sessionVersion: { increment: 1 } } });
   return c;
