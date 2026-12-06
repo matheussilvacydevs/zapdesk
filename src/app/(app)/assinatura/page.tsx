@@ -76,21 +76,23 @@ export default function AssinaturaPage() {
       <PageHeader title="Assinatura" subtitle={d.company.name} />
       {d.sandbox && d.configured && <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Modo de teste do Asaas (sandbox): os pagamentos não são reais.</div>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           <Card className="p-5">
-            <div className="flex flex-wrap items-start gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white"><CreditCard size={22} /></span>
+            <div className="flex items-start gap-3">
+              <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white sm:flex"><CreditCard size={22} /></span>
               <div className="min-w-0 flex-1">
-                <div className="text-sm text-slate-500">Plano atual</div>
-                <div className="text-xl font-bold text-slate-900">{current ? `${current.name} · ${brl(current.price)}/mês` : 'Nenhum plano escolhido'}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-slate-500">Plano atual</span>
+                  <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', badge)}>{label}</span>
+                </div>
+                <div className="text-lg font-bold text-slate-900 sm:text-xl">{current ? <>{current.name} · <span className="whitespace-nowrap">{brl(current.price)}/mês</span></> : 'Nenhum plano escolhido'}</div>
                 <div className="mt-1 text-sm text-slate-500">
                   {d.state.status === 'TRIAL' && d.company.trialEndsAt && <>Teste grátis até <b>{date(d.company.trialEndsAt)}</b>. </>}
                   {d.company.paidUntil && <>Pago até <b>{date(d.company.paidUntil)}</b>. </>}
                   {open && <>Próxima cobrança: <b>{brl(open.value)}</b> com vencimento em <b>{date(open.dueDate)}</b>.</>}
                 </div>
               </div>
-              <span className={cx('rounded-full px-2.5 py-1 text-xs font-semibold', badge)}>{label}</span>
             </div>
             {d.state.status === 'EXEMPT' && (
               <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
@@ -123,18 +125,23 @@ export default function AssinaturaPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-                    <tr><th className="px-5 py-2">Vencimento</th><th className="px-3 py-2">Valor</th><th className="px-3 py-2">Situação</th><th className="px-3 py-2">Pago em</th><th className="px-5 py-2" /></tr>
+                    <tr><th className="px-3 py-2 sm:px-5">Vencimento</th><th className="px-2 py-2 sm:px-3">Valor</th><th className="px-2 py-2 sm:px-3">Situação</th><th className="hidden px-3 py-2 sm:table-cell">Pago em</th><th className="px-3 py-2 sm:px-5" /></tr>
                   </thead>
                   <tbody className="divide-y">
                     {d.payments.map((p) => {
                       const [l, c] = PAY[p.status] ?? [p.status, 'text-slate-500'];
                       return (
                         <tr key={p.id}>
-                          <td className="px-5 py-2.5">{date(p.dueDate)}</td>
-                          <td className="px-3 py-2.5 font-medium">{brl(p.value)}</td>
-                          <td className={cx('px-3 py-2.5 font-medium', c)}>{l}</td>
-                          <td className="px-3 py-2.5 text-slate-500">{date(p.paymentDate)}</td>
-                          <td className="px-5 py-2.5 text-right">{(p.status === 'PENDING' || p.status === 'OVERDUE') && <button onClick={() => setCheckout(p.id)} className="mr-3 font-semibold text-emerald-700 hover:underline">Pagar</button>}<a href={p.invoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline">Ver fatura <ExternalLink size={13} /></a></td>
+                          <td className="whitespace-nowrap px-3 py-2.5 sm:px-5">{date(p.dueDate)}</td>
+                          <td className="whitespace-nowrap px-2 py-2.5 font-medium sm:px-3">{brl(p.value)}</td>
+                          <td className={cx('px-2 py-2.5 font-medium sm:px-3', c)}>{l}</td>
+                          <td className="hidden px-3 py-2.5 text-slate-500 sm:table-cell">{date(p.paymentDate)}</td>
+                          <td className="px-3 py-2.5 sm:px-5">
+                            <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                              {(p.status === 'PENDING' || p.status === 'OVERDUE') && <button onClick={() => setCheckout(p.id)} className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700">Pagar</button>}
+                              <a href={p.invoiceUrl} target="_blank" rel="noreferrer" title="Ver fatura no Asaas" className="inline-flex items-center gap-1 text-emerald-700 hover:underline"><span className="hidden sm:inline">Ver fatura</span> <ExternalLink size={14} /></a>
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -148,7 +155,7 @@ export default function AssinaturaPage() {
         </div>
 
         {/* Pagamento */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card className="space-y-4 p-5">
             <h3 className="font-semibold text-slate-900">Pagamento</h3>
             {!d.configured ? (

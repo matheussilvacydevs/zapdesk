@@ -8,7 +8,7 @@ export const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 /** Busca a cobrança no Asaas garantindo que é desta empresa. */
 export async function ownPayment(companyId: string, paymentId: string) {
   const c = await prisma.company.findUniqueOrThrow({ where: { id: companyId } });
-  if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) throw new HttpError(400, 'Cobrança inválida');
+  if (!/^[\w-]{3,80}$/.test(paymentId)) throw new HttpError(400, 'Cobrança inválida');
   const p = await asaas<AsaasPayment>(`/payments/${paymentId}`);
   const mine = (c.asaasCustomerId && p.customer === c.asaasCustomerId) || (c.asaasSubscriptionId && p.subscription === c.asaasSubscriptionId);
   if (!mine) throw new HttpError(404, 'Cobrança não encontrada');

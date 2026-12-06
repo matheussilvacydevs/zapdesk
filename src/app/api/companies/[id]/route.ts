@@ -1,4 +1,5 @@
-import { ALL_PLANS } from '@/lib/plans';
+import { ALL_PLANS, planById } from '@/lib/plans';
+import { asaas } from '@/server/billing/asaas';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { HttpError, route } from '@/lib/api';
@@ -31,6 +32,15 @@ export const PATCH = route<{ id: string }>(async (req, s, { id }) => {
       Object.assign(data, { trialEndsAt: new Date(Date.now() + (await getPlatform()).billing.trialDays * 864e5) });
   }
   if (b.billingStatus === 'ACTIVE' || b.billingStatus === 'EXEMPT') Object.assign(data, { overdueSince: null });
+  // trocou o plano de quem já tem assinatura: atualiza o valor no Asaas (inclusive a fatura em aberto)
+  const newPlan = b.plan && b.plan !== before.plan ? planById(b.plan) : null;
+  if (newPlan && before.asaasSubscriptionId) {
+    try {
+      await asaas(`/subscriptions/${before.asaasSubscriptionId}`, { method: 'PUT', body: { value: newPlan.price, description: `ZapDesk — plano ${newPlan.name}`, updatePendingPayments: true } });
+    } catch (e) {
+      throw new HttpError(502, `Não consegui atualizar o valor no Asaas: ${(e as Error).message}`);
+    }
+  }
   const c = await prisma.company.update({ where: { id }, data });
   // suspender derruba as sessões de quem é da empresa
   if (b.active === false) await prisma.user.updateMany({ where: { companyId: id, role: { not: 'SUPERADMIN' } }, data: { sessionVersion: { increment: 1 } } });
