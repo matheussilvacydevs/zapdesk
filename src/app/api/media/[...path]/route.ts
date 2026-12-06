@@ -3,6 +3,7 @@ import path from 'node:path';
 import { getSession } from '@/lib/auth';
 import { MEDIA_DIR } from '@/lib/env';
 import { prisma } from '@/lib/prisma';
+import { isRemote, workerFetch } from '@/server/registry';
 
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const s = await getSession();
@@ -12,7 +13,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
   const rel = parts.join('/');
   const file = path.join(MEDIA_DIR, rel);
   try {
-    const buf = await fs.readFile(file);
+    const buf = isRemote()
+      ? Buffer.from(await (await workerFetch(`/internal/media/${rel.split('/').map(encodeURIComponent).join('/')}`)).arrayBuffer())
+      : await fs.readFile(file);
     const msg = await prisma.message.findFirst({ where: { mediaPath: rel }, select: { mediaMime: true, fileName: true } });
     return new Response(new Uint8Array(buf), {
       headers: {

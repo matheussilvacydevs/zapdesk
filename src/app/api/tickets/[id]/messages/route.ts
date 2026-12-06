@@ -5,6 +5,7 @@ import { getTicketFor } from '@/server/services/access';
 import { companySettings } from '@/server/services/hours';
 import { saveMessage, sendToTicket, storeMedia } from '@/server/services/messages';
 import { updateTicket } from '@/server/services/tickets';
+import { isRemote } from '@/server/registry';
 
 type P = { id: string };
 
@@ -36,7 +37,9 @@ export const POST = route<P>(async (req, s, { id }) => {
     text = String(fd.get('body') ?? '');
     const file = fd.get('file');
     if (file instanceof File && file.size) {
-      if (file.size > 30 * 1024 * 1024) throw new HttpError(400, 'Arquivo maior que 30MB');
+      // Na Vercel o corpo da requisição é limitado a ~4,5MB
+      const max = isRemote() ? 4 * 1024 * 1024 : 30 * 1024 * 1024;
+      if (file.size > max) throw new HttpError(400, `Arquivo maior que ${max / 1024 / 1024}MB`);
       const ext = file.name.includes('.') ? file.name.split('.').pop()! : 'bin';
       media = { path: await storeMedia(s.companyId, Buffer.from(await file.arrayBuffer()), ext), mime: file.type || 'application/octet-stream', fileName: file.name };
     }

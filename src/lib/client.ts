@@ -15,7 +15,20 @@ export async function api<T = any>(url: string, opts: { method?: string; body?: 
 
 let socket: Socket | null = null;
 export function getSocket() {
-  if (!socket) socket = io({ path: '/socket.io', withCredentials: true });
+  if (!socket) {
+    // Na Vercel o tempo real roda no worker (NEXT_PUBLIC_WORKER_URL); em servidor único, no mesmo domínio.
+    const url = process.env.NEXT_PUBLIC_WORKER_URL || undefined;
+    socket = io(url as string, {
+      path: '/socket.io',
+      withCredentials: !url,
+      auth: (cb) => {
+        fetch('/api/auth/socket-token')
+          .then((r) => r.json())
+          .then((d) => cb({ token: d.token }))
+          .catch(() => cb({}));
+      },
+    });
+  }
   return socket;
 }
 

@@ -17,7 +17,7 @@ const jid = `5511${Math.floor(900000000 + Math.random() * 99999999)}@s.whatsapp.
 let n = 0;
 async function client(text: string) {
   console.log(`\x1b[32m👤 CLIENTE:\x1b[0m ${text}`);
-  await handleIncoming({ connectionId: conn.id, companyId: company.id, jid, pushName: 'Maria Teste', fromMe: false, waId: `SIM${Date.now()}${n++}`, type: 'text', body: text, timestamp: new Date() });
+  await handleIncoming({ connectionId: conn.id, companyId: company.id, jid, pushName: process.env.SIM_NAME || 'Maria Teste', fromMe: false, waId: `SIM${Date.now()}${n++}`, type: 'text', body: text, timestamp: new Date() });
 }
 
 const script = process.argv.slice(2).length ? process.argv.slice(2) : ['Oi, boa tarde', '1', '1', '123', '52998224725', '0', '1', '2', '9', 'x', '2', '3'];

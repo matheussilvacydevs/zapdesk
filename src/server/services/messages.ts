@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { generateMessageIDV2 } from 'baileys';
+import { randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { MEDIA_DIR } from '@/lib/env';
-import { emit, wa } from '../registry';
+import { emit, isRemote, wa, workerFetch } from '../registry';
 import { ticketInclude } from './tickets';
 
 const preview = (type: string, body: string) =>
@@ -60,12 +60,21 @@ export async function saveMessage(m: NewMessage) {
         },
     include: ticketInclude,
   });
-  emit(ticket.companyId, 'message:new', msg);
-  emit(ticket.companyId, 'ticket:update', updated);
+  await emit(ticket.companyId, 'message:new', msg);
+  await emit(ticket.companyId, 'ticket:update', updated);
   return msg;
 }
 
-export async function storeMedia(companyId: string, buf: Buffer, ext: string) {
+/** Grava um arquivo de mídia. Na Vercel envia para o worker, que guarda no volume dele. */
+export async function storeMedia(companyId: string, buf: Buffer, ext: string): Promise<string> {
+  if (isRemote()) {
+    const res = await workerFetch(`/internal/media?companyId=${encodeURIComponent(companyId)}&ext=${encodeURIComponent(ext)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: new Uint8Array(buf),
+    });
+    return (await res.json()).result;
+  }
   const dir = path.join(MEDIA_DIR, companyId);
   await fs.mkdir(dir, { recursive: true });
   const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext.replace(/[^a-z0-9]/gi, '') || 'bin'}`;
@@ -90,12 +99,12 @@ type Outgoing = {
 /** Envia uma mensagem pelo WhatsApp do ticket e registra no histórico. */
 export async function sendToTicket(ticketId: string, out: Outgoing) {
   const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id: ticketId }, include: { contact: true } });
-  const waId = generateMessageIDV2();
+  const waId = `3EB0${randomBytes(9).toString('hex').toUpperCase()}`;
   const type = out.media ? mediaTypeFromMime(out.media.mime) : 'text';
   await wa().send(ticket.connectionId, ticket.contact.jid, {
     messageId: waId,
     text: out.text,
-    media: out.media ? { ...out.media, absPath: path.join(MEDIA_DIR, out.media.path) } : undefined,
+    media: out.media,
   });
   return saveMessage({
     ticketId,

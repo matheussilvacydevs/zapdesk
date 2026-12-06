@@ -21,7 +21,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import type { ConnectionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { SESSIONS_DIR } from '@/lib/env';
+import { MEDIA_DIR, SESSIONS_DIR } from '@/lib/env';
 import { emit } from '../registry';
 import { handleIncoming } from '../services/inbound';
 
@@ -32,7 +32,8 @@ type Session = { sock: WASocket; stopping: boolean; qrAttempts: number };
 export type SendPayload = {
   messageId: string;
   text?: string;
-  media?: { absPath: string; mime: string; fileName: string };
+  /** caminho relativo dentro de MEDIA_DIR */
+  media?: { path: string; mime: string; fileName: string };
 };
 
 const EXT: Record<string, string> = {
@@ -47,7 +48,7 @@ export class WhatsAppManager {
 
   private async setStatus(id: string, status: ConnectionStatus, extra: { qrCode?: string | null; phone?: string | null } = {}) {
     const c = await prisma.connection.update({ where: { id }, data: { status, ...extra } });
-    emit(c.companyId, 'connection:update', c);
+    await emit(c.companyId, 'connection:update', c);
     return c;
   }
 
@@ -59,6 +60,10 @@ export class WhatsAppManager {
       if (hasSession) this.start(c.id).catch((e) => console.error('[wa] restore', c.id, e));
       else if (c.status !== 'DISCONNECTED') await this.setStatus(c.id, 'DISCONNECTED', { qrCode: null });
     }
+  }
+
+  activeCount() {
+    return [...this.sessions.values()].filter((s) => s.sock.user).length;
   }
 
   isConnected(id: string) {
@@ -144,7 +149,7 @@ export class WhatsAppManager {
         for (const msg of msgs) {
           if (update.status <= msg.ack) continue;
           const m = await prisma.message.update({ where: { id: msg.id }, data: { ack: update.status } });
-          emit(conn.companyId, 'message:ack', { id: m.id, ticketId: m.ticketId, ack: m.ack });
+          await emit(conn.companyId, 'message:ack', { id: m.id, ticketId: m.ticketId, ack: m.ack });
         }
       }
     });
@@ -225,7 +230,7 @@ export class WhatsAppManager {
     if (!s?.sock.user) throw new Error('Conexão do WhatsApp não está ativa');
     const opts = { messageId: p.messageId };
     if (p.media) {
-      const buf = await fs.readFile(p.media.absPath);
+      const buf = await fs.readFile(path.join(MEDIA_DIR, p.media.path));
       const mime = p.media.mime;
       if (mime.startsWith('image/')) await s.sock.sendMessage(jid, { image: buf, mimetype: mime, caption: p.text }, opts);
       else if (mime.startsWith('video/')) await s.sock.sendMessage(jid, { video: buf, mimetype: mime, caption: p.text }, opts);

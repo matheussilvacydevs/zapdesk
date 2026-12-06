@@ -17,6 +17,7 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://zapdesk:${DB_PASSWORD:-zapdesk}@db:5432/zapdesk
+      DIRECT_URL: postgresql://zapdesk:${DB_PASSWORD:-zapdesk}@db:5432/zapdesk
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
       SEED_PASSWORD: ${SEED_PASSWORD:?defina SEED_PASSWORD no .env}
     volumes:

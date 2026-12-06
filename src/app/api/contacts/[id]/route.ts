@@ -28,7 +28,7 @@ export const PATCH = route<P>(async (req, s, { id }) => {
     data: { name: b.name, email: b.email, notes: b.notes, ...(b.document !== undefined ? { document: b.document ? onlyDigits(b.document) : null } : {}) },
     include: { tags: { include: { tag: true } } },
   });
-  emit(s.companyId, 'contact:update', c);
+  await emit(s.companyId, 'contact:update', c);
   return c;
 });
 

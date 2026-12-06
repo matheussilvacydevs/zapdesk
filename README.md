@@ -29,6 +29,8 @@ npm run db:seed
 npm run dev                   # http://localhost:3000
 ```
 
+Para simular o modo Vercel localmente: `npm run dev:worker` (com `PORT=4000 WORKER_SECRET=... APP_URL=http://localhost:3000`) e, em outro terminal, `npx next dev` com `WORKER_URL`, `NEXT_PUBLIC_WORKER_URL` e `WORKER_SECRET`.
+
 **Sem Postgres instalado?** Rode `npm run db:local` em outro terminal (PGlite, Postgres em WASM) e use no `.env`:
 `DATABASE_URL="postgresql://postgres:postgres@localhost:54329/postgres?connection_limit=1&sslmode=disable&pgbouncer=true"`.
 O PGlite aceita **uma conexão por vez**: serve só para desenvolvimento.
@@ -42,20 +44,52 @@ npx tsx scripts/simulate-bot.ts                   # roteiro padrão
 npx tsx scripts/simulate-bot.ts "oi" "2" "1"      # roteiro próprio
 ```
 
-## Deploy no Railway
+## Deploy: painel na Vercel + worker do WhatsApp
 
-1. Em railway.app: **New Project → Deploy from GitHub repo** → escolha este repositório.
-2. No projeto: **+ New → Database → PostgreSQL**.
-3. No serviço do app, aba **Variables**:
-   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
-   - `JWT_SECRET` = uma string aleatória longa
-   - `SEED_PASSWORD` = senha inicial das contas (se omitida, uma aleatória aparece no log do 1º deploy)
+A Vercel não mantém processos ligados, então o projeto roda em duas partes:
+
+| Parte | Onde | O que faz |
+|---|---|---|
+| Painel (`next build`) | **Vercel** | Telas e API REST |
+| Banco | **Neon** (Postgres, integração da Vercel) | Dados |
+| Worker (`worker.ts`) | **Railway** (ou Render pago, Fly, VPS) | Conexão WhatsApp (Baileys), chatbot, tempo real (Socket.io), arquivos de mídia |
+
+O painel chama o worker por HTTP (`/internal/*`, protegido por `WORKER_SECRET`) e o navegador abre o Socket.io direto no worker.
+
+### 1. Banco (Neon)
+Na Vercel: **Storage → Create Database → Neon**. Copie as duas URLs:
+- `DATABASE_URL` (pooled) → acrescente `&pgbouncer=true` no final
+- `DIRECT_URL` (unpooled)
+
+### 2. Worker (Railway)
+1. **New Project → Deploy from GitHub repo →** este repositório.
+2. **Variables:**
+   - `APP_MODE` = `worker`
+   - `DATABASE_URL` e `DIRECT_URL` = as mesmas do Neon
+   - `JWT_SECRET` = string aleatória longa (**igual à da Vercel**)
+   - `WORKER_SECRET` = outra string aleatória longa (**igual à da Vercel**)
+   - `APP_URL` = URL do painel na Vercel (ex.: `https://zapdesk.vercel.app`)
+   - `SEED_PASSWORD` = senha inicial das contas
    - `STORAGE_DIR` = `/data`
-   - `COOKIE_SECURE` = `true`
-4. Aba **Settings → Volumes**: adicione um volume montado em `/data` (guarda a sessão do WhatsApp e as mídias).
-5. Aba **Settings → Networking → Generate Domain** para ganhar o link público.
+3. **Settings → Volumes**: volume montado em `/data`.
+4. **Settings → Networking → Generate Domain** → essa é a `WORKER_URL`.
 
-Mantenha **1 réplica** (a sessão do WhatsApp não pode rodar em duas instâncias).
+O worker cria as tabelas e o seed na primeira subida. Mantenha **1 réplica**.
+
+### 3. Painel (Vercel)
+1. **Add New → Project →** importe este repositório (framework Next.js, sem mudar nada).
+2. **Environment Variables:**
+   - `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `WORKER_SECRET` (iguais às do worker)
+   - `WORKER_URL` = URL do worker
+   - `NEXT_PUBLIC_WORKER_URL` = URL do worker
+   - `COOKIE_SECURE` = `true`
+3. **Deploy.** Se mudar `NEXT_PUBLIC_WORKER_URL` depois, faça um novo deploy (ela entra no build).
+
+Limite: na Vercel, anexos enviados pelo atendente têm até **4MB**. Mídias recebidas não têm esse limite.
+
+## Deploy em servidor único (Railway/VPS sem Vercel)
+
+Use o mesmo `Dockerfile` sem `APP_MODE`: `server.ts` sobe painel + WhatsApp + tempo real juntos. Defina `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `SEED_PASSWORD`, `STORAGE_DIR=/data`, `COOKIE_SECURE=true` e um volume em `/data`.
 
 ## Produção (Docker)
 
@@ -70,7 +104,8 @@ Coloque um proxy reverso com HTTPS (Nginx/Caddy) na frente e defina `COOKIE_SECU
 ## Arquitetura
 
 ```
-server.ts                 Servidor HTTP: Next.js + Socket.io + gerenciador do WhatsApp (mesmo processo)
+server.ts                 Modo servidor único: Next.js + Socket.io + WhatsApp no mesmo processo
+worker.ts                 Modo Vercel: WhatsApp + Socket.io + API interna (/internal/*) para o painel
 src/server/whatsapp/      Sessões Baileys (QR, reconexão, recebimento/envio, mídia, LID→telefone)
 src/server/services/      inbound (contato→ticket→bot), mensagens, tickets, permissões, horário
 src/server/bot/engine.ts  Motor da URA (estado salvo no ticket)
@@ -80,7 +115,7 @@ src/app/(app)/            Telas do painel
 prisma/schema.prisma      Modelo de dados (todas as tabelas com companyId)
 ```
 
-O estado compartilhado entre o `server.ts` e as rotas do Next (Prisma, Socket.io, WhatsApp) fica em `globalThis` (`src/server/registry.ts`), porque o Next empacota as rotas em módulos separados.
+`src/server/registry.ts` decide onde cada coisa roda: com `server.ts`/`worker.ts` o WhatsApp e o Socket.io estão no próprio processo; na Vercel (`WORKER_URL` definida) as chamadas `wa()`, `emit()` e de mídia viram requisições HTTP ao worker.
 
 ## Avisos importantes
 

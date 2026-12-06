@@ -32,3 +32,12 @@ export function parseCookie(header: string | undefined, name: string) {
   }
 }
 
+
+/** Token curto para o navegador abrir o Socket.io no worker (outro domínio). */
+export async function signSocketToken(s: Session) {
+  return new SignJWT({ ...s, typ: 'socket' } as unknown as Record<string, unknown>)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('12h')
+    .sign(jwtSecret());
+}
