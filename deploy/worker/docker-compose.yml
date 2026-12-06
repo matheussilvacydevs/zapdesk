@@ -1,0 +1,34 @@
+# Worker do WhatsApp no seu servidor (painel fica na Vercel).
+# Uso:  cd deploy/worker && cp .env.example .env && nano .env && docker compose up -d --build
+services:
+  worker:
+    build:
+      context: ../..
+      args:
+        APP_MODE: worker
+    restart: always
+    env_file: .env
+    environment:
+      APP_MODE: worker
+      PORT: "4000"
+      STORAGE_DIR: /data
+    volumes:
+      - zapdesk_data:/data      # sessões do WhatsApp + mídias
+    expose:
+      - "4000"
+
+  # HTTPS automático (Let's Encrypt). Precisa das portas 80 e 443 livres e abertas no servidor.
+  caddy:
+    image: caddy:2
+    restart: always
+    depends_on: [worker]
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from ${WORKER_DOMAIN:?defina WORKER_DOMAIN no .env} --to worker:4000
+    volumes:
+      - caddy_data:/data
+
+volumes:
+  zapdesk_data:
+  caddy_data:

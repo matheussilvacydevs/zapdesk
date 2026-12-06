@@ -61,7 +61,11 @@ Na Vercel: **Storage → Create Database → Neon**. Copie as duas URLs:
 - `DATABASE_URL` (pooled) → acrescente `&pgbouncer=true` no final
 - `DIRECT_URL` (unpooled)
 
-### 2. Worker (Railway)
+### 2. Worker
+
+**No seu servidor (grátis):** veja [`deploy/worker/README.md`](deploy/worker/README.md) — Docker + HTTPS automático.
+
+**Ou no Railway:**
 1. **New Project → Deploy from GitHub repo →** este repositório.
 2. **Variables:**
    - `APP_MODE` = `worker`
