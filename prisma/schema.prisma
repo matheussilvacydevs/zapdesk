@@ -118,6 +118,8 @@ model Connection {
   provider        ConnectionProvider @default(BAILEYS)
   status          ConnectionStatus   @default(DISCONNECTED)
   qrCode          String?
+  /// código de 8 caracteres para conectar pelo número (alternativa ao QR)
+  pairingCode     String?
   phone           String?
   isDefault       Boolean            @default(false)
   botEnabled      Boolean            @default(true)

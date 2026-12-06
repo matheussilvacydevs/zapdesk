@@ -27,7 +27,7 @@ import { handleIncoming } from '../services/inbound';
 
 const logger = pino({ level: process.env.WA_LOG_LEVEL || 'silent' });
 
-type Session = { sock: WASocket; stopping: boolean; qrAttempts: number };
+type Session = { sock: WASocket; stopping: boolean; qrAttempts: number; pairingRequested: boolean };
 
 export type SendPayload = {
   messageId: string;
@@ -45,9 +45,19 @@ const extFromMime = (mime: string, fileName?: string | null) =>
 
 export class WhatsAppManager {
   private sessions = new Map<string, Session>();
+  /** conexões aguardando pareamento por código: id -> telefone (só dígitos) */
+  private pairing = new Map<string, string>();
+  /** geração da tentativa atual por conexão: só a mais recente pode agir (evita sockets duplicados) */
+  private gen = new Map<string, number>();
+  private bump(id: string) {
+    const g = (this.gen.get(id) ?? 0) + 1;
+    this.gen.set(id, g);
+    return g;
+  }
 
-  private async setStatus(id: string, status: ConnectionStatus, extra: { qrCode?: string | null; phone?: string | null } = {}) {
-    const c = await prisma.connection.update({ where: { id }, data: { status, ...extra } });
+  private async setStatus(id: string, status: ConnectionStatus, extra: { qrCode?: string | null; pairingCode?: string | null; phone?: string | null } = {}) {
+    const clear = status === 'QRCODE' ? {} : { qrCode: null, pairingCode: null };
+    const c = await prisma.connection.update({ where: { id }, data: { status, ...clear, ...extra } });
     await emit(c.companyId, 'connection:update', c);
     return c;
   }
@@ -70,7 +80,22 @@ export class WhatsAppManager {
     return !!this.sessions.get(id)?.sock.user;
   }
 
-  async start(id: string) {
+  /**
+   * Inicia (ou reinicia) a conexão.
+   * - sem `opts`: reconexão automática (mantém o modo escolhido antes)
+   * - `{ method: 'qr' }`: conecta lendo QR code
+   * - `{ method: 'code', phone }`: conecta digitando um código de 8 caracteres no celular
+   */
+  async start(id: string, opts?: { method: 'qr' | 'code'; phone?: string }) {
+    if (opts?.method === 'code') {
+      const phone = (opts.phone ?? '').replace(/\D/g, '');
+      if (phone.length < 10 || phone.length > 15) throw new Error('Número inválido. Use DDI + DDD + número, ex.: 5511999998888');
+      this.pairing.set(id, phone);
+    } else if (opts?.method === 'qr') {
+      this.pairing.delete(id);
+    }
+    const myGen = this.bump(id);
+    const current = () => this.gen.get(id) === myGen;
     const existing = this.sessions.get(id);
     if (existing) {
       existing.stopping = true;
@@ -80,8 +105,17 @@ export class WhatsAppManager {
     const conn = await prisma.connection.findUniqueOrThrow({ where: { id } });
     await this.setStatus(id, 'CONNECTING', { qrCode: null });
 
+    // Escolha manual de modo (QR/código) num número ainda não pareado: começa a sessão do zero,
+    // para não herdar dados de uma tentativa anterior do outro modo.
+    if (opts) {
+      const credsFile = path.join(SESSIONS_DIR, id, 'creds.json');
+      const registered = await fs.readFile(credsFile, 'utf8').then((t) => JSON.parse(t).registered === true, () => false);
+      if (!registered) await fs.rm(path.join(SESSIONS_DIR, id), { recursive: true, force: true });
+    }
+
     const { state, saveCreds } = await useMultiFileAuthState(path.join(SESSIONS_DIR, id));
     const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+    if (!current()) return; // outra tentativa (ou logout) começou enquanto esta preparava
 
     const sock = makeWASocket({
       ...(version ? { version } : {}),
@@ -94,36 +128,57 @@ export class WhatsAppManager {
       generateHighQualityLinkPreview: false,
       getMessage: async () => undefined,
     });
-    const session: Session = { sock, stopping: false, qrAttempts: 0 };
+    const session: Session = { sock, stopping: false, qrAttempts: 0, pairingRequested: false };
     this.sessions.set(id, session);
 
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (u) => {
       if (session.stopping) return;
+      if (!current()) {
+        session.stopping = true;
+        sock.end(undefined);
+        return;
+      }
       try {
         if (u.qr) {
           session.qrAttempts++;
-          await this.setStatus(id, 'QRCODE', { qrCode: await QRCode.toDataURL(u.qr) });
+          const pairPhone = this.pairing.get(id);
+          if (pairPhone && !state.creds.registered) {
+            // Modo código: pede o código uma vez por tentativa e ignora as renovações do QR
+            if (!session.pairingRequested) {
+              session.pairingRequested = true;
+              const code = await sock.requestPairingCode(pairPhone);
+              const pretty = code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
+              await this.setStatus(id, 'QRCODE', { qrCode: null, pairingCode: pretty });
+            }
+          } else {
+            await this.setStatus(id, 'QRCODE', { qrCode: await QRCode.toDataURL(u.qr), pairingCode: null });
+          }
         }
         if (u.connection === 'open') {
           session.qrAttempts = 0;
+          this.pairing.delete(id);
           const phone = sock.user?.id ? jidNormalizedUser(sock.user.id).split('@')[0] : null;
           await this.setStatus(id, 'CONNECTED', { qrCode: null, phone });
           console.log(`[wa] ${conn.name} conectado (${phone})`);
         }
         if (u.connection === 'close') {
           const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+          console.log(`[wa] ${conn.name} desconectou (código ${code ?? '?'}: ${u.lastDisconnect?.error?.message ?? ''})`);
           this.sessions.delete(id);
           if (code === DisconnectReason.loggedOut) {
             await fs.rm(path.join(SESSIONS_DIR, id), { recursive: true, force: true });
             await this.setStatus(id, 'DISCONNECTED', { qrCode: null });
           } else if (code === DisconnectReason.timedOut && session.qrAttempts > 0) {
-            // QR expirou sem leitura: para e espera o usuário pedir um novo.
+            // QR/código expirou sem uso: para e espera o usuário pedir um novo.
+            this.pairing.delete(id);
             await this.setStatus(id, 'DISCONNECTED', { qrCode: null });
           } else {
             const delay = code === DisconnectReason.restartRequired ? 0 : 3000;
-            setTimeout(() => this.start(id).catch((e) => console.error('[wa] reconnect', e)), delay);
+            setTimeout(() => {
+              if (current()) this.start(id).catch((e) => console.error('[wa] reconnect', e));
+            }, delay);
           }
         }
       } catch (e) {
@@ -256,6 +311,8 @@ export class WhatsAppManager {
   }
 
   async logout(id: string) {
+    this.bump(id);
+    this.pairing.delete(id);
     const s = this.sessions.get(id);
     this.sessions.delete(id);
     if (s) {

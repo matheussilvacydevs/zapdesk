@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { createRequire } from 'node:module';
 import { PrismaClient, type Prisma } from '@prisma/client';
 
-createRequire(import.meta.url)('../scripts/db-env.cjs').normalizeDbEnv();
+import { normalizeDbEnv } from '../src/lib/db-env';
+
+normalizeDbEnv();
 
 const prisma = new PrismaClient();
 const SEED_EMAILS = (superEmail: string) => [superEmail, 'admin@zapdesk.local', 'ana@zapdesk.local', 'bruno@zapdesk.local'];

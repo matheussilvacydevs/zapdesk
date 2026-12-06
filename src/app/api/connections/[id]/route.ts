@@ -23,11 +23,15 @@ export const PATCH = route<P>(async (req, s, { id }) => {
   return prisma.connection.update({ where: { id }, data: b });
 }, { roles: ADMINS });
 
-// POST { action: 'start' | 'logout' }
+// POST { action: 'start', method?: 'qr' | 'code', phone? } | { action: 'logout' }
 export const POST = route<P>(async (req, s, { id }) => {
   await own(s.companyId, id);
-  const { action } = z.object({ action: z.enum(['start', 'logout']) }).parse(await req.json());
-  if (action === 'start') await wa().start(id);
+  const b = z.object({
+    action: z.enum(['start', 'logout']),
+    method: z.enum(['qr', 'code']).default('qr'),
+    phone: z.string().optional(),
+  }).parse(await req.json());
+  if (b.action === 'start') await wa().start(id, { method: b.method, phone: b.phone });
   else await wa().logout(id);
   return { ok: true };
 }, { roles: ADMINS });

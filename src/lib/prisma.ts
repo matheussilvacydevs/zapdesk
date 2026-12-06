@@ -1,6 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { normalizeDbEnv } = require('../../scripts/db-env.cjs') as { normalizeDbEnv: () => void };
+import { normalizeDbEnv } from './db-env';
 
 normalizeDbEnv();
 
