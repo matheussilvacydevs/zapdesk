@@ -83,7 +83,7 @@ O worker cria as tabelas e o seed na primeira subida. Mantenha **1 réplica**.
    - `WORKER_URL` = URL do worker
    - `NEXT_PUBLIC_WORKER_URL` = URL do worker
    - `COOKIE_SECURE` = `true`
-3. **Deploy.** Se mudar `NEXT_PUBLIC_WORKER_URL` depois, faça um novo deploy (ela entra no build).
+3. **Deploy.** O build da Vercel (`vercel-build`) cria as tabelas e o seed. Se mudar `NEXT_PUBLIC_WORKER_URL` depois, faça um novo deploy (ela entra no build).
 
 Limite: na Vercel, anexos enviados pelo atendente têm até **4MB**. Mídias recebidas não têm esse limite.
 

@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "dev:worker": "tsx watch --ignore ./.next --ignore ./storage worker.ts",
     "start:worker": "NODE_ENV=production tsx worker.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate && prisma db push --skip-generate && tsx prisma/seed.ts && next build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
