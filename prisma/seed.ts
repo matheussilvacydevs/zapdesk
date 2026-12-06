@@ -7,11 +7,20 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 createRequire(import.meta.url)('../scripts/db-env.cjs').normalizeDbEnv();
 
 const prisma = new PrismaClient();
+const SEED_EMAILS = (superEmail: string) => [superEmail, 'admin@zapdesk.local', 'ana@zapdesk.local', 'bruno@zapdesk.local'];
 
 async function main() {
   const superEmail = process.env.SEED_SUPERADMIN_EMAIL ?? 'super@zapdesk.local';
   if (await prisma.user.findUnique({ where: { email: superEmail } })) {
-    console.log('Seed já aplicado.');
+    // Já existe: se SEED_PASSWORD estiver definida, redefine a senha das contas iniciais
+    // (permite recuperar o acesso só trocando a variável e fazendo um novo deploy).
+    if (process.env.SEED_PASSWORD) {
+      const hash = await bcrypt.hash(process.env.SEED_PASSWORD, 10);
+      const r = await prisma.user.updateMany({ where: { email: { in: SEED_EMAILS(superEmail) } }, data: { passwordHash: hash, active: true } });
+      console.log(`Seed já aplicado. Senha de ${r.count} conta(s) inicial(is) redefinida para o valor de SEED_PASSWORD.`);
+    } else {
+      console.log('Seed já aplicado. (Defina SEED_PASSWORD para redefinir a senha das contas iniciais.)');
+    }
     return;
   }
   // Em produção, sem SEED_PASSWORD definida, gera uma senha aleatória (mostrada uma única vez no log).
